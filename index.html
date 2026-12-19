@@ -204,6 +204,7 @@ button:disabled{opacity:.5}
 <div class="app">
   <header class="top">
     <div><small id="sub">Team App</small><h1 id="title">Team</h1></div>
+    <span class="chip c-ok" id="fam" style="display:none;margin-left:auto"></span>
     <button class="pill" id="pill" style="border:none;display:none" data-act="signout">Sign out</button>
   </header>
   <main id="main"><p class="muted">Loading…</p></main>
@@ -297,15 +298,20 @@ window.APP_CONFIG={
     var mid='';
     if(!past&&k.length&&!staff()){mid=k.map(function(p){return rsvpButtons(e,p,k.length>1?p.name:'');}).join('');}
     else if(!past&&k.length){mid=k.map(function(p){return rsvpButtons(e,p,k.length>1?p.name:'');}).join('');}
+    var st2='';
+    if(!past&&k.length){if(k.length===1){var cf=chipFor(rs(e.id,k[0].id));st2='<span class="chip '+(cf[1]==='c-no'&&cf[0]==='No reply'?'c-warn':cf[1])+'">'+cf[0]+'</span>';}else{var pn=k.filter(function(p){return rs(e.id,p.id)==='pending';}).length;st2=pn?'<span class="chip c-warn">'+pn+' no reply</span>':'<span class="chip c-ok">All replied</span>';}}
+    if(past&&k.length&&k.length===1){var ca=rs(e.id,k[0].id);st2='<span class="chip '+(ca==='yes'?'c-ok':'c-no')+'">'+(ca==='yes'?'Attended':ca==='no'?'Absent':ca==='maybe'?'Maybe':'No reply')+'</span>';}
+    var openN=past?0:dutiesOf(e.id).filter(function(x){return !x.player_id;}).length;
+    var sp=openN?'<span class="chip c-warn">'+openN+(openN===1?' spot open':' spots open')+'</span>':'';
     var goingN=S.players.filter(function(p){return rs(e.id,p.id)==='yes';}).length;
-    return '<div class="card"><button data-act="evopen" data-id="'+e.id+'" style="all:unset;cursor:pointer;display:block;width:100%"><div class="ev"><div class="date"><em>'+DAYS[d.getDay()]+'</em><b>'+MON[d.getMonth()]+' '+d.getDate()+'</b></div><div><div class="tags">'+tag+res+(past?'<span class="chip c-no">'+goingN+' attended</span>':'')+'</div><b>'+esc(title(e))+'</b><span class="muted small">'+tm(d)+(e.ends_at?' – '+tm(new Date(e.ends_at)):'')+(e.location?' · '+esc(e.location):'')+'</span></div></div></button>'+mid+'</div>';
+    return '<div class="card"><button data-act="evopen" data-id="'+e.id+'" style="all:unset;cursor:pointer;display:block;width:100%"><div class="ev"><div class="date"><em>'+DAYS[d.getDay()]+'</em><b>'+MON[d.getMonth()]+' '+d.getDate()+'</b></div><div><div class="tags">'+tag+res+(past?'<span class="chip c-no">'+goingN+' attended</span>':'')+st2+sp+'</div><b>'+esc(title(e))+'</b><span class="muted small">'+tm(d)+(e.ends_at?' – '+tm(new Date(e.ends_at)):'')+(e.location?' · '+esc(e.location):'')+'</span></div><span class="muted" aria-hidden="true" style="margin-left:auto;align-self:center;font-size:22px">›</span></div></button>'+mid+'</div>';
   }
   function calView(){
     var up=S.events.filter(function(e){return !isPast(e);}),hi=S.events.filter(isPast).reverse();
     var list=S.calView==='up'?up:hi;
     var seg='<div class="seg" role="tablist"><button role="tab" aria-selected="'+(S.calView==='up')+'" data-act="cv" data-id="up">Upcoming ('+up.length+')</button><button role="tab" aria-selected="'+(S.calView==='hist')+'" data-act="cv" data-id="hist">History ('+hi.length+')</button></div>';
-    var hint=S.calView==='up'?(kids().length?'Reply for your child under each event.':'Tap an event to open it.'):'Past events are always kept, with their results and attendance.';
-    return seg+'<div class="row"><span class="muted small">'+hint+'</span>'+(staff()?'<button class="btn primary" style="flex:none;white-space:nowrap" data-act="evnew">Add event</button>':'')+'</div>'+
+    var hint=S.calView==='up'?(kids().length?'Reply for your child under each event.':'Tap an event to open it.'):'History is read-only. Past events are kept with their results and attendance.';
+    return seg+'<div class="row"><span class="muted small">'+hint+'</span>'+(staff()&&S.calView==='up'?'<button class="btn primary" style="flex:none;white-space:nowrap" data-act="evnew">Add event</button>':'')+'</div>'+
       (list.map(card).join('')||'<div class="note">'+(S.calView==='up'?'No upcoming events.'+(staff()?' Tap Add event to start the calendar.':''):'Nothing here yet.')+'</div>')+note();
   }
 
@@ -322,7 +328,7 @@ window.APP_CONFIG={
       if(e.type==='Game')rows+=row('Opponent',esc(e.opponent||'TBD'))+(e.home_away?row('Home / away',e.home_away):'')+(e.uniform?row('Uniform',esc(e.uniform)):'')+((e.score_us!=null&&e.score_them!=null)?row('Final score',e.score_us+' – '+e.score_them):'');
       body='<div class="card">'+rows+(e.notes?'<div style="padding-top:8px"><span class="muted small">Notes</span><div>'+esc(e.notes)+'</div></div>':'')+'</div>'+
         (!past&&k.length?'<div class="card"><b>Your reply</b>'+k.map(function(p){return rsvpButtons(e,p,k.length>1?p.name:'');}).join('')+'</div>':'')+
-        (staff()?'<button class="btn" data-act="evedit" data-id="'+e.id+'">Edit event</button>':'');
+        (staff()&&!past?'<button class="btn" data-act="evedit" data-id="'+e.id+'">Edit event</button>':'');
     }else if(S.evTab==='avail'){
       var L=past?{yes:'Attended',maybe:'Maybe',no:'Absent',pending:'No reply'}:{yes:'Going',maybe:'Maybe',no:"Can't make it",pending:'No reply yet'};
       body=['yes','maybe','no','pending'].map(function(s){
@@ -391,17 +397,17 @@ window.APP_CONFIG={
 
   /* ---------- team / roster ---------- */
   function chip(p){
-    var g=gOf(p.id);if(!staff())return mine(p.id)?'<span class="chip c-ok">Your child</span>':'';
+    var g=gOf(p.id),me=mine(p.id)?'<span class="chip c-ok">Your child</span> ':'';if(!staff())return me.trim();
     var j=g.filter(function(x){return x.invite_status==='joined';}).length,iv=g.filter(function(x){return x.invite_status==='invited';}).length,no=g.filter(function(x){return x.invite_status==='none'&&x.email;}).length;
-    if(!g.length)return '<span class="chip c-no">No parent</span>';
-    if(no)return '<span class="chip c-warn">Not invited</span>';
-    if(iv&&!j)return '<span class="chip c-warn">Invited</span>';
-    if(iv)return '<span class="chip c-warn">'+j+' of '+g.length+' joined</span>';
-    return '<span class="chip c-ok">'+j+' joined</span>';
+    if(!g.length)return me+'<span class="chip c-no">No parent</span>';
+    if(no)return me+'<span class="chip c-warn">Not invited</span>';
+    if(iv&&!j)return me+'<span class="chip c-warn">Invited</span>';
+    if(iv)return me+'<span class="chip c-warn">'+j+' of '+g.length+' joined</span>';
+    return me+'<span class="chip c-ok">'+j+' joined</span>';
   }
   function teamView(){
     var st=staff();
-    var rows=S.players.map(function(p){
+    var rows=S.players.slice().sort(function(a,b){return (mine(b.id)?1:0)-(mine(a.id)?1:0);}).map(function(p){
       var can=st||mine(p.id);
       return '<'+(can?'button':'div')+' class="plr" style="width:100%;text-align:left"'+(can?' data-act="edit" data-id="'+p.id+'"':'')+'><span class="num">'+esc(p.number==null?'':p.number)+'</span><span class="nm">'+esc(p.name)+(st&&p.position?' <span class="muted small" style="font-weight:500">'+esc(p.position)+'</span>':'')+'</span>'+chip(p)+(can?'<span class="muted" aria-hidden="true">›</span>':'')+'</'+(can?'button':'div')+'>';
     }).join('');
@@ -409,6 +415,11 @@ window.APP_CONFIG={
       (rows||'<div class="note">No players yet.'+(st?' Tap Add player to start the roster.':'')+'</div>')+
       (st?'<button class="btn" data-act="invall">Send invitations to all pending parents</button>':'')+note()+
       '<span class="muted" style="font-size:12px">Contact details are visible to the coaching staff only.</span>';
+  }
+  function selfIdx(){var d=S.ed;for(var i=0;i<d.gd.length;i++){if(d.gd[i].user_id===S.user.id)return i;}return -1;}
+  function myKidCard(){
+    var i=selfIdx();
+    return '<div class="card"><div class="row"><span><b>'+(i>=0?'This is your child':'Is this your child?')+'</b><br><span class="muted small">'+(i>=0?'You will see their RSVP, duties and family label.':'Link yourself as a parent so you can reply to events for them.')+'</span></span><button class="btn'+(i>=0?'':' primary')+'" style="flex:none" data-act="mykid">'+(i>=0?'Unlink':'This is my child')+'</button></div></div>';
   }
   function editView(){
     var d=S.ed,isNew=S.edit==='new',st=staff();
@@ -422,7 +433,7 @@ window.APP_CONFIG={
     return '<button class="btn link" style="align-self:flex-start" data-act="cancel">‹ Back to roster</button>'+
       '<div class="card"><b>'+(isNew?'New player':esc(d.name||'Player'))+'</b>'+fld('f-name','Name',d.name,'text','Player name')+fld('f-num','Jersey number',d.number,'number','e.g. 10')+
       (st?fld('f-pos','Position (coaching staff only)',d.position,'text','e.g. MID'):'')+'</div>'+
-      '<span class="eyebrow">Parents and guardians</span><span class="muted small">Add each adult who should have an account. Visible to the coaching staff only. Do not add medical information.</span>'+
+      (st?myKidCard():'')+'<span class="eyebrow">Parents and guardians</span><span class="muted small">Add each adult who should have an account. Visible to the coaching staff only. Do not add medical information.</span>'+
       cards+'<button class="btn" data-act="gadd">+ Add parent or guardian</button>'+note()+
       '<div class="two"><button class="btn primary" data-act="save"'+(S.busy?' disabled':'')+'>Save</button><button class="btn" data-act="cancel">Cancel</button></div>'+
       ((!isNew&&st)?'<button class="btn" style="color:var(--red-ink)" data-act="del">'+(S.confirmDel?'Tap again to delete '+esc(d.name):'Delete player')+'</button>':'');
@@ -469,7 +480,7 @@ window.APP_CONFIG={
   }
   async function loadChats(){
     var c=await sb.from('chats').select('id,name,is_default,created_by').eq('team_id',S.team.id).order('created_at',{ascending:true});if(c.error)throw c.error;S.chats=c.data;
-    for(var i=0;i<S.chats.length;i++){var l=await sb.from('messages').select('id,user_id,body,attachment_name,created_at').eq('chat_id',S.chats[i].id).order('created_at',{ascending:false}).limit(1);if(!l.error)S.last[S.chats[i].id]=l.data[0]||null;}
+    for(var i=0;i<S.chats.length;i++){var l=await sb.from('messages').select('id,user_id,body,attachment_name,created_at').eq('chat_id',S.chats[i].id).order('created_at',{ascending:false}).limit(2);if(!l.error){S.last[S.chats[i].id]=l.data[0]||null;S.recent=S.recent||{};S.recent[S.chats[i].id]=l.data.slice().reverse();}}
   }
   async function loadMsgs(){
     if(!S.chan)return;
@@ -500,7 +511,7 @@ window.APP_CONFIG={
       row.attachment_path=path;row.attachment_name=name;
     }
     var r=await sb.from('messages').insert(row);if(r.error)throw r.error;
-    S.draft='';S.reply=null;S.selMsg=null;await loadMsgs();S.last[S.chan]=S.msgs[S.msgs.length-1]||null;
+    S.draft='';S.reply=null;S.selMsg=null;await loadMsgs();S.last[S.chan]=S.msgs[S.msgs.length-1]||null;S.recent=S.recent||{};S.recent[S.chan]=S.msgs.slice(-2);
   }
   /* ---------- home ---------- */
   function homeView(){
@@ -509,14 +520,15 @@ window.APP_CONFIG={
     var pend=0;if(k.length)up.forEach(function(e){k.forEach(function(p){if(rs(e.id,p.id)==='pending')pend++;});});
     var h='';
     if(ng){var d=new Date(ng.starts_at);
-      h+='<div class="card"><span class="eyebrow">Next game</span><b style="font-size:20px">'+esc(title(ng))+'</b><span class="muted">'+DAYS[d.getDay()]+', '+MON[d.getMonth()]+' '+d.getDate()+' · '+tm(d)+(ng.location?' · '+esc(ng.location):'')+'</span>'+
+      var ncp=k.length===1?chipFor(rs(ng.id,k[0].id)):null;
+      h+='<div class="card"><div class="row"><span class="eyebrow">Next game</span>'+(ncp?'<span class="chip '+(ncp[0]==='No reply'?'c-warn':ncp[1])+'">'+ncp[0]+'</span>':'')+'</div><b style="font-size:20px">'+esc(title(ng))+'</b><span class="muted">'+DAYS[d.getDay()]+', '+MON[d.getMonth()]+' '+d.getDate()+' · '+tm(d)+(ng.location?' · '+esc(ng.location):'')+'</span>'+
         (k.map(function(p){return rsvpButtons(ng,p,k.length>1?p.name:'');}).join(''))+'<button class="btn link" style="align-self:flex-start" data-act="evgo" data-id="'+ng.id+'">Details ›</button></div>';
     }else h+='<div class="note">No upcoming game yet.'+(staff()?' Add one in Calendar.':'')+'</div>';
     var R=S.record;
-    h+='<div class="card"><span class="eyebrow">Team record</span>'+(R?'<div class="stats4"><div><b>'+R.wins+'-'+R.draws+'-'+R.losses+'</b><span>W-D-L</span></div><div><b>'+R.goals_for+'</b><span>Goals for</span></div><div><b>'+R.goals_against+'</b><span>Against</span></div><div><b>'+R.played+'</b><span>Played</span></div></div>':'<span class="muted small">No games played yet.</span>')+'</div>';
+    h+='<button class="card" style="all:unset;box-sizing:border-box;cursor:pointer;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;justify-content:space-between;align-items:center;gap:8px" data-act="tvgo"><b>Team record</b>'+(R?'<span class="chip c-no">'+R.wins+'W · '+R.draws+'D · '+R.losses+'L</span>':'<span class="muted small">No games played yet</span>')+'</button>';
     if(k.length)h+='<button class="card" style="all:unset;box-sizing:border-box;cursor:pointer;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;justify-content:space-between;align-items:center" data-act="tab" data-id="cal"><span><b>Events awaiting your reply</b><br><span class="muted small">Tap to reply in Calendar</span></span><b style="font-size:26px;color:'+(pend?'var(--warn-ink)':'var(--accent)')+'">'+pend+'</b></button>';
     var tc=S.chats.filter(function(c){return c.is_default;})[0],l=tc?S.last[tc.id]:null;
-    h+='<button class="card" style="all:unset;box-sizing:border-box;cursor:pointer;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:4px" data-act="chat-team"><div class="row"><b>Team chat</b><span class="muted small">Open chat ›</span></div>'+(l?'<span class="muted small">'+esc(memberName(l.user_id))+' · '+hm(l.created_at)+'</span><span>'+esc(l.body||('📎 '+(l.attachment_name||'File')))+'</span>':'<span class="muted small">No messages yet.</span>')+'</button>';
+    h+='<button class="card" style="all:unset;box-sizing:border-box;cursor:pointer;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:4px" data-act="chat-team"><div class="row"><b>Team chat</b><span class="muted small">Open chat ›</span></div>'+((tc&&S.recent&&S.recent[tc.id]&&S.recent[tc.id].length)?S.recent[tc.id].map(function(m){return '<span class="muted small" style="font-weight:700;margin-top:6px">'+(m.user_id===S.user.id?'You':esc(memberName(m.user_id)))+' · '+hm(m.created_at)+'</span><span>'+esc(m.body||('📎 '+(m.attachment_name||'File')))+'</span>';}).join(''):l?'<span class="muted small">'+esc(memberName(l.user_id))+' · '+hm(l.created_at)+'</span><span>'+esc(l.body||('📎 '+(l.attachment_name||'File')))+'</span>':'<span class="muted small">No messages yet.</span>')+'</button>';
     return h+note();
   }
 
@@ -524,10 +536,23 @@ window.APP_CONFIG={
   function statsView(){
     var q=S.team_mode==='quarters',R=S.record;
     var list=S.pstats.slice().sort(function(a,b){return (b.goals-a.goals)||(b.assists-a.assists)||((a.number||0)-(b.number||0));});
-    return '<div class="card"><span class="eyebrow">Team record</span>'+(R?'<div class="stats4"><div><b>'+R.wins+'-'+R.draws+'-'+R.losses+'</b><span>W-D-L</span></div><div><b>'+R.goals_for+'</b><span>Goals for</span></div><div><b>'+R.goals_against+'</b><span>Against</span></div><div><b>'+R.played+'</b><span>Played</span></div></div>':'<span class="muted small">No games played yet.</span>')+'</div>'+
+    var fin=S.events.filter(function(e){return e.type==='Game'&&e.status==='finished'&&e.score_us!=null&&e.score_them!=null;}).sort(function(a,b){return new Date(b.starts_at)-new Date(a.starts_at);});
+    var rc=fin.length?R||{wins:0,draws:0,losses:0,goals_for:0,goals_against:0,played:fin.length}:null;
+    var top=S.pstats.slice().sort(function(a,b){return b.goals-a.goals;})[0],ast=S.pstats.slice().sort(function(a,b){return b.assists-a.assists;})[0];
+    var rec='';
+    if(rc){
+      var gd=rc.goals_for-rc.goals_against,wr=rc.played?Math.round(100*rc.wins/rc.played):0;
+      var lr=fin.slice(0,5).reverse().map(function(e){var r=e.score_us>e.score_them?['W','c-ok']:e.score_us<e.score_them?['L','c-red']:['D','c-no'];return '<span class="chip '+r[1]+'" style="min-width:34px;justify-content:center">'+r[0]+'</span>';}).join('');
+      rec='<div class="card"><b>Team record</b><div class="stats4"><div><b>'+rc.wins+'</b><span>Won</span></div><div><b>'+rc.draws+'</b><span>Drawn</span></div><div><b>'+rc.losses+'</b><span>Lost</span></div><div><b>'+rc.played+'</b><span>Played</span></div></div>'+
+        '<div class="stats4"><div><b>'+rc.goals_for+'</b><span>Goals for</span></div><div><b>'+rc.goals_against+'</b><span>Goals against</span></div><div><b>'+(gd>0?'+':'')+gd+'</b><span>Goal diff.</span></div><div><b>'+wr+'%</b><span>Win rate</span></div></div>'+
+        '<div class="row" style="justify-content:flex-start;gap:6px;flex-wrap:wrap"><span class="muted small">Last results</span>'+lr+'</div>'+
+        ((top&&top.goals>0)||(ast&&ast.assists>0)?'<span class="muted small">'+((top&&top.goals>0)?'Top scorer: <b>'+esc(top.name)+'</b> ('+top.goals+')':'')+((top&&top.goals>0&&ast&&ast.assists>0)?' · ':'')+((ast&&ast.assists>0)?'Most assists: <b>'+esc(ast.name)+'</b> ('+ast.assists+')':'')+'</span>':'')+'</div>'+
+        '<span class="eyebrow">Recent results</span>'+fin.slice(0,6).map(function(e){var d=new Date(e.starts_at),r=e.score_us>e.score_them?['W','c-ok']:e.score_us<e.score_them?['L','c-red']:['D','c-no'];return '<div class="card" style="flex-direction:row;align-items:center;gap:10px;padding:10px 14px"><span class="muted small" style="min-width:48px">'+MON[d.getMonth()]+' '+d.getDate()+'</span><span class="chip '+r[1]+'">'+r[0]+' '+e.score_us+'–'+e.score_them+'</span><b>'+esc(title(e))+'</b></div>';}).join('');
+    }else rec='<div class="card"><b>Team record</b><span class="muted small">No games played yet. Finished games appear here.</span></div>';
+    return rec+
       '<span class="eyebrow">Players</span><span class="muted small">Season totals from every finished game.</span><div class="tbl"><div style="display:flex;flex-direction:column;gap:6px">'+
       '<div class="srow h"><span>#</span><span>Player</span><span>'+(q?'Qtr':'Min')+'</span><span>G</span><span>A</span><span>YC</span><span>RC</span></div>'+
-      list.map(function(p){return '<div class="srow b"><span class="muted"><b>'+esc(p.number==null?'':p.number)+'</b></span><b>'+esc(p.name)+'</b><span>'+(q?p.quarters:Math.round(p.minutes))+'</span><b>'+p.goals+'</b><span>'+p.assists+'</span><span>'+p.yellow_cards+'</span><span>'+p.red_cards+'</span></div>';}).join('')+'</div></div>';
+      (list.length?list:S.players.map(function(p){return {number:p.number,name:p.name,quarters:0,minutes:0,goals:0,assists:0,yellow_cards:0,red_cards:0};})).map(function(p){return '<div class="srow b"><span class="muted"><b>'+esc(p.number==null?'':p.number)+'</b></span><b>'+esc(p.name)+'</b><span>'+(q?p.quarters:Math.round(p.minutes))+'</span><b>'+p.goals+'</b><span>'+p.assists+'</span><span>'+p.yellow_cards+'</span><span>'+p.red_cards+'</span></div>';}).join('')+'</div></div>';
   }
   async function loadStats(){
     var r=await sb.from('team_record').select('*').eq('team_id',S.team.id);S.record=(!r.error&&r.data.length)?r.data[0]:null;
@@ -681,7 +706,7 @@ window.APP_CONFIG={
   function finishedList(){
     var fin=S.events.filter(function(e){return e.type==='Game'&&e.status==='finished';}).reverse();
     if(!fin.length)return '';
-    return '<span class="eyebrow">Finished games</span>'+fin.map(function(e){return '<div class="card"><div class="row"><b>'+esc(title(e))+'</b><span class="chip '+(e.score_us>e.score_them?'c-ok':e.score_us<e.score_them?'c-red':'c-no')+'">'+e.score_us+' – '+e.score_them+'</span></div><span class="muted small">'+hm(e.starts_at)+'</span></div>';}).join('');
+    return '<span class="eyebrow">Finished games</span>'+fin.map(function(e){return '<div class="card"><div class="row"><b>'+esc(title(e))+'</b><span class="chip '+(e.score_us>e.score_them?'c-ok':e.score_us<e.score_them?'c-red':'c-no')+'">'+(e.score_us>e.score_them?'W ':e.score_us<e.score_them?'L ':'D ')+e.score_us+' – '+e.score_them+'</span></div><span class="muted small">'+hm(e.starts_at)+(e.location?' · '+esc(e.location):'')+'</span></div>';}).join('');
   }
   function parentGame(){
     var live=S.events.filter(function(e){return e.status==='live'&&e.live;})[0],h='';
@@ -802,7 +827,9 @@ window.APP_CONFIG={
     var v=S.view,main=$('main'),nav=$('nav'),html='',ttl='Team App';
     var keep=document.activeElement&&document.activeElement.id==='draft'?{s:document.activeElement.selectionStart}:null;
     $('pill').style.display=S.user?'':'none';
-    $('sub').textContent=S.team?(S.team.name+' · '+S.team.season):'Team App';
+    var kd=S.user&&S.team?kids():[];
+    $('sub').textContent=S.team?(S.team.name+' · '+S.team.season+(S.member&&S.member.role!=='parent'?' · '+(S.member.role==='manager'?'Manager':'Coach'):'')):'Team App';
+    var fm=$('fam');if(fm){fm.style.display=kd.length?'':'none';fm.textContent=kd.length?(kd.length===1?kd[0].name.split(' ')[0]+"'s family":kd.map(function(p){return p.name.split(' ')[0];}).join(' & ')):'';}
     if(v==='loading')html='<p class="muted">Loading…</p>';
     else if(v==='login'){html=loginView();ttl='Welcome';}
     else if(v==='create'){html=createView();ttl='New team';}
@@ -850,7 +877,7 @@ window.APP_CONFIG={
     for(var i=0;i<keep.length;i++){
       var g=keep[i],gr={relation:g.relation,name:g.name,email:g.email,phone:g.phone};
       if(g.id){gr.invite_status=g.email?g.invite_status:'none';if(g.user_id===null)gr.user_id=null;var y=await sb.from('guardians').update(gr).eq('id',g.id);if(y.error)throw y.error;}
-      else{gr.player_id=pid;var z=await sb.from('guardians').insert(gr).select('id').single();if(z.error)throw z.error;g.id=z.data.id;}
+      else{gr.player_id=pid;if(g.user_id){gr.user_id=g.user_id;gr.invite_status='joined';}var z=await sb.from('guardians').insert(gr).select('id').single();if(z.error)throw z.error;g.id=z.data.id;}
     }
     d.gd=keep;return pid;
   }
@@ -901,6 +928,7 @@ window.APP_CONFIG={
       }else if(a==='send'){S.busy=true;try{await sendMessage(null);}finally{S.busy=false;}
       }else if(a==='open'){var su=await sb.storage.from('chat-files').createSignedUrl(id,600);if(su.error)throw su.error;window.open(su.data.signedUrl,'_blank');return;
       }else if(a==='evgo'){S.tab='cal';S.evId=id;S.evTab='details';
+      }else if(a==='tvgo'){S.tab='team';S.teamView='stats';S.edit=null;
       }else if(a==='tv'){S.teamView=id;S.edit=null;
       }else if(a==='sidel'){var sd=await sb.from('staff_invites').delete().eq('id',id);if(sd.error)throw sd.error;await loadExtra();
       }else if(a==='siadd'){
@@ -961,12 +989,13 @@ window.APP_CONFIG={
       }else if(a==='efsave'){
         readEf();S.busy=true;render();
         try{await saveEvent();}finally{S.busy=false;}
-        await loadEvents();S.ef=null;S.msg='Event saved.';
+        var sf=S.ef;await loadEvents();S.calView=(sf&&sf.date&&sf.start&&new Date(mk(sf.date,sf.end||sf.start))<new Date())?'hist':'up';S.tab='cal';S.evId=null;S.ef=null;S.msg='Event saved.';
       }else if(a==='efdel'){
         if(!S.efDel){S.efDel=true;}
         else{var xd=await sb.from('events').delete().eq('id',S.ef.id);if(xd.error)throw xd.error;await loadEvents();S.ef=null;S.evId=null;S.efDel=false;}
       }else if(a==='edit'){startEdit(id==='new'?'new':id);window.scrollTo(0,0);
       }else if(a==='cancel'){S.ed=null;S.edit=null;
+      }else if(a==='mykid'){readForm();var mi=selfIdx();if(mi>=0)S.ed.gd.splice(mi,1);else{var em=S.ed.gd.filter(function(g){return !g.name&&!g.email&&!g.phone&&!g.id;});S.ed.gd=S.ed.gd.filter(function(g){return g.name||g.email||g.phone||g.id;});S.ed.gd.unshift({relation:'Guardian',name:(S.member&&S.member.display_name)||(S.user.email||'').split('@')[0],email:S.user.email||'',phone:'',invite_status:'joined',user_id:S.user.id});}
       }else if(a==='gadd'){readForm();S.ed.gd.push({relation:S.ed.gd.length?'Father':'Mother',name:'',email:'',phone:'',invite_status:'none'});
       }else if(a==='gdel'){readForm();S.ed.gd.splice(parseInt(id,10),1);
       }else if(a==='save'){
