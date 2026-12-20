@@ -968,7 +968,7 @@ window.APP_CONFIG={
     else if(S.tab==='chat'){html=S.chan?chatOpen():chatList();ttl='Chat';}
     else if(S.tab==='game'){html=gameView();ttl='Game day';}
     else{html=teamTab();ttl='Team';}
-    if(S.menu&&S.user){var tm0=themeGet();html='<div class="card" role="menu" style="gap:4px"><span class="muted small">Signed in as '+esc(S.user.email||'')+'</span><button class="btn" role="menuitem" style="display:flex;justify-content:space-between;width:100%" data-act="themecycle"><span>Appearance</span><b>'+(tm0==='dark'?'🌙 Dark':tm0==='light'?'☀️ Light':'🌓 Automatic')+'</b></button><button class="btn" role="menuitem" style="display:flex;justify-content:space-between;width:100%;color:var(--red-ink)" data-act="signout"><span>Sign out</span><span aria-hidden="true">›</span></button></div>'+html;}
+    if(S.menu&&S.user){var tm0=themeGet();html='<div class="card" role="menu" style="gap:4px"><span class="muted small">Signed in as '+esc(S.user.email||'')+'</span><span class="muted small">App version 18 · Dec 20</span><button class="btn" role="menuitem" style="display:flex;justify-content:space-between;width:100%" data-act="themecycle"><span>Appearance</span><b>'+(tm0==='dark'?'🌙 Dark':tm0==='light'?'☀️ Light':'🌓 Automatic')+'</b></button><button class="btn" role="menuitem" style="display:flex;justify-content:space-between;width:100%;color:var(--red-ink)" data-act="signout"><span>Sign out</span><span aria-hidden="true">›</span></button></div>'+html;}
     $('title').textContent=ttl;main.innerHTML=html;
     var showNav=v==='main'&&S.edit===null&&!S.ef;
     nav.style.display=showNav?'flex':'none';
