@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Team App</title>
 <link rel="manifest" href="manifest.json?v=2">
-<meta name="app-version" content="26">
+<meta name="app-version" content="27">
 <meta name="theme-color" content="#1F7A4D">
 <script>try{var __t=localStorage.getItem("tf-theme");if(__t==="dark"||__t==="light")document.documentElement.setAttribute("data-theme",__t);}catch(e){}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -15,7 +15,7 @@
 <style>
 /* Layout: one phone-width column, sticky header and bottom tab bar, centered on larger screens. */
 :root{
-  --bg:#F3F5F3; --surface:#FFFFFF; --ink:#14211A; --muted:#55655B; --line:#DDE3DF;
+  --bg:#FFFFFF; --surface:#FFFFFF; --ink:#14211A; --muted:#55655B; --line:#DDE3DF;
   --accent:#1F7A4D; --accent-ink:#FFFFFF; --accent-soft:#E3F1E9; --accent-soft-ink:#14502F;
   --warn-soft:#FFF3D6; --warn-ink:#6B4200; --warn-line:#C28A00;
   --info-soft:#E1ECFA; --info-ink:#14385F; --red-soft:#FBE3E0; --red-ink:#7A1A10;
@@ -294,7 +294,7 @@ window.APP_CONFIG={
 };
 (function(){
   'use strict';
-  var APP_VER=26;
+  var APP_VER=27;
   var sb=window.supabase.createClient(APP_CONFIG.url,APP_CONFIG.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   var S={user:null,member:null,team:null,players:[],guardians:[],events:[],rsvps:[],duties:[],dutyOpts:[],
     tab:'home',calView:'up',members:[],staffInv:[],chats:[],last:{},chan:null,msgs:[],reacts:[],urls:{},reply:null,selMsg:null,draft:'',newGroup:false,chatDel:false,record:null,pstats:[],teamView:'roster',G:null,gameEv:null,saved:[],customForms:{5:[],7:[],9:[],11:[]},team_mode:'minutes',calView0:0,evId:null,evTab:'details',pick:null,ef:null,efDel:false,
@@ -1009,7 +1009,7 @@ window.APP_CONFIG={
   function render(){
     var v=S.view,main=$('main'),nav=$('nav'),html='',ttl='Team App';
     var keep=document.activeElement&&document.activeElement.id==='draft'?{s:document.activeElement.selectionStart}:null;
-    $('pill').style.display='none';$('menu').style.display=S.user?'inline-flex':'none';$('theme').style.display=S.user?'none':'inline-flex';
+    $('pill').style.display='none';$('menu').style.display=S.user?'inline-flex':'none';$('theme').style.display='inline-flex';
     var kd=S.user&&S.team?kids():[];
     $('sub').innerHTML=S.team?(shield('s')+esc(S.team.name+' · '+S.team.season+(S.member&&S.member.role!=='parent'?' · '+(S.member.role==='manager'?'Manager':'Coach'):''))):'My Soccer Team';
     var fm=$('fam');if(fm){fm.style.display='none';fm.innerHTML=kd.length?(ic('users')+esc(kd.length===1?kd[0].name.split(' ')[0]+"'s family":kd.map(function(p){return p.name.split(' ')[0];}).join(' & '))):'';}
