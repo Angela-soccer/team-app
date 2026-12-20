@@ -273,6 +273,7 @@ nav{border-top:1px solid var(--hair)}
 #main .list{border:none;box-shadow:none;background:none;border-radius:0}
 #main .lrow{border-bottom:1px solid var(--hair)}
 .home .card.focus{margin-bottom:8px}
+.phimg{border-radius:50%;object-fit:cover;flex:none;background:var(--soft);display:block}
 </style></head><body>
 <div class="app">
   <header class="top">
@@ -322,7 +323,7 @@ window.APP_CONFIG={
     if(!m.data.length){S.member=null;S.view='create';return;}
     S.member=m.data[0];
     var t=await sb.from('teams').select('id,name,season,time_mode').eq('id',S.member.team_id).single();if(t.error)throw t.error;S.team=t.data;S.team_mode=t.data.time_mode||'minutes';
-    var p=await sb.from('players').select('id,name,number,position').eq('team_id',S.team.id).order('number',{ascending:true});if(p.error)throw p.error;S.players=p.data;
+    var p=await sb.from('players').select('id,name,number,position,photo').eq('team_id',S.team.id).order('number',{ascending:true});if(p.error){S.noPhoto=true;p=await sb.from('players').select('id,name,number,position').eq('team_id',S.team.id).order('number',{ascending:true});}else S.noPhoto=false;if(p.error)throw p.error;S.players=p.data;
     var g=await sb.from('guardians').select('id,player_id,user_id,relation,name,email,phone,invite_status').order('created_at',{ascending:true});if(g.error)throw g.error;S.guardians=g.data;
     await loadEvents();await loadExtra();
     if(S.view==='loading'||S.view==='create'||S.view==='login')S.view='main';
@@ -507,12 +508,17 @@ window.APP_CONFIG={
     var st=staff();
     var rows=S.players.slice().sort(function(a,b){return (mine(b.id)?1:0)-(mine(a.id)?1:0);}).map(function(p){
       var can=st||mine(p.id);
-      return '<'+(can?'button':'div')+' class="plr" style="width:100%;text-align:left"'+(can?' data-act="edit" data-id="'+p.id+'"':'')+'><span class="num">'+esc(p.number==null?'':p.number)+'</span><span class="nm">'+esc(p.name)+(st&&p.position?' <span class="muted small" style="font-weight:500">'+esc(p.position)+'</span>':'')+'</span>'+chip(p)+(can?'<span class="muted" aria-hidden="true">›</span>':'')+'</'+(can?'button':'div')+'>';
+      return '<'+(can?'button':'div')+' class="plr" style="width:100%;text-align:left"'+(can?' data-act="edit" data-id="'+p.id+'"':'')+'>'+avatar(p.photo,p.number,40)+'<span class="nm">'+(p.photo&&p.number!=null?'<span class="muted" style="font-weight:700">#'+esc(p.number)+'</span> ':'')+esc(p.name)+(st&&p.position?' <span class="muted small" style="font-weight:500">'+esc(p.position)+'</span>':'')+'</span>'+chip(p)+(can?'<span class="muted" aria-hidden="true">›</span>':'')+'</'+(can?'button':'div')+'>';
     }).join('');
     return '<div class="row"><span class="muted small">'+S.players.length+' players. '+(st?'Tap a player to edit.':'You can edit your own child.')+'</span>'+(st?'<button class="btn primary" style="flex:none;white-space:nowrap" data-act="edit" data-id="new">Add player</button>':'')+'</div>'+
       (rows||'<div class="note">No players yet.'+(st?' Tap Add player to start the roster.':'')+'</div>')+
       (st?'<button class="btn" data-act="invall">Send invitations to all pending parents</button>':'')+note()+
       '<span class="muted" style="font-size:12px">Contact details are visible to the coaching staff only.</span>';
+  }
+  function avatar(photo,fallback,size){var st='width:'+size+'px;height:'+size+'px';return photo?'<img class="phimg" src="'+esc(photo)+'" alt="" style="'+st+'">':'<span class="num" style="'+st+'">'+esc(fallback==null?'':fallback)+'</span>';}
+  function photoBlock(d){
+    if(S.noPhoto)return '';
+    return '<div class="hrow" style="padding:6px 0"><input type="file" id="pfile" hidden accept="image/*">'+avatar(d.photo,d.number,72)+'<span style="display:flex;flex-direction:column;gap:6px"><button class="btn" data-act="pphoto">'+(d.photo?'Change photo':'Add photo')+'</button>'+(d.photo?'<button class="btn" style="color:var(--red-ink)" data-act="pphotodel">Remove photo</button>':'')+'</span></div>';
   }
   function selfIdx(){var d=S.ed;for(var i=0;i<d.gd.length;i++){if(d.gd[i].user_id===S.user.id)return i;}return -1;}
   function myKidCard(){
@@ -529,9 +535,9 @@ window.APP_CONFIG={
         '<div class="two">'+(st&&g.invite_status!=='joined'?'<button class="btn" data-act="ginv" data-id="'+i+'"'+(S.busy?' disabled':'')+'>'+(g.invite_status==='invited'?'Resend invitation':'Send invitation')+'</button>':'')+'<button class="btn" style="color:var(--red-ink)" data-act="gdel" data-id="'+i+'">Remove</button></div></div>';
     }).join('');
     return '<button class="btn link" style="align-self:flex-start" data-act="cancel">‹ Back to roster</button>'+
-      '<div class="card"><b>'+(isNew?'New player':esc(d.name||'Player'))+'</b>'+fld('f-name','Name',d.name,'text','Player name')+fld('f-num','Jersey number',d.number,'number','e.g. 10')+
+      '<div class="card"><b>'+(isNew?'New player':esc(d.name||'Player'))+'</b>'+photoBlock(d)+fld('f-name','Name',d.name,'text','Player name')+fld('f-num','Jersey number',d.number,'number','e.g. 10')+
       (st?fld('f-pos','Position (coaching staff only)',d.position,'text','e.g. MID'):'')+'</div>'+
-      (st?myKidCard():'')+'<span class="eyebrow">Parents and guardians</span><span class="muted small">Add each adult who should have an account. Visible to the coaching staff only. Do not add medical information.</span>'+
+      '<span class="eyebrow">Parents and guardians</span><span class="muted small">Add each adult who should have an account. Visible to the coaching staff only. Do not add medical information.</span>'+
       cards+'<button class="btn" data-act="gadd">+ Add parent or guardian</button>'+note()+
       '<div class="two"><button class="btn primary" data-act="save"'+(S.busy?' disabled':'')+'>Save</button><button class="btn" data-act="cancel">Cancel</button></div>'+
       ((!isNew&&st)?'<button class="btn" style="color:var(--red-ink)" data-act="del">'+(S.confirmDel?'Tap again to delete '+esc(d.name):'Delete player')+'</button>':'');
@@ -539,6 +545,11 @@ window.APP_CONFIG={
 
   /* ---------- chat ---------- */
   var REACT=['👍','❤️','😂','👏','🙏','⚽'];
+  async function loadMembers(){
+    var m=await sb.from('team_members').select('user_id,display_name,role,phone').eq('team_id',S.team.id);
+    if(m.error){S.noStaffPhone=true;m=await sb.from('team_members').select('user_id,display_name,role').eq('team_id',S.team.id);}else S.noStaffPhone=false;
+    S.members=m.error?[]:m.data;
+  }
   function memberName(uid){var m=S.members.filter(function(x){return x.user_id===uid;})[0];return m?(m.display_name||'Member'):'Member';}
   function linkify(t){return esc(t).replace(/(https?:\/\/[^\s<]+)/g,function(u){return '<a href="'+u+'" target="_blank" rel="noopener noreferrer">'+u+'</a>';});}
   function fsize(n){return n<1024?n+' B':n<1048576?Math.round(n/1024)+' KB':(n/1048576).toFixed(1)+' MB';}
@@ -592,6 +603,13 @@ window.APP_CONFIG={
     if(ids.length){var r=await sb.from('reactions').select('message_id,user_id,emoji').in('message_id',ids);S.reacts=r.error?[]:r.data;}else S.reacts=[];
     var paths=S.msgs.filter(function(x){return x.attachment_path&&/\.(jpe?g|png|gif|webp)$/i.test(x.attachment_path)&&!S.urls[x.attachment_path];}).map(function(x){return x.attachment_path;});
     for(var i=0;i<paths.length;i++){var u=await sb.storage.from('chat-files').createSignedUrl(paths[i],3600);if(!u.error&&u.data)S.urls[paths[i]]=u.data.signedUrl;}
+  }
+  function squareImage(file,size){
+    return new Promise(function(res,rej){
+      var img=new Image(),url=URL.createObjectURL(file);
+      img.onload=function(){var m=Math.min(img.width,img.height),c=document.createElement('canvas');c.width=c.height=size;c.getContext('2d').drawImage(img,(img.width-m)/2,(img.height-m)/2,m,m,0,0,size,size);URL.revokeObjectURL(url);res(c.toDataURL('image/jpeg',0.78));};
+      img.onerror=function(){rej(new Error('Could not read the photo.'));};img.src=url;
+    });
   }
   function resizeImage(file){
     return new Promise(function(res,rej){
@@ -681,11 +699,20 @@ window.APP_CONFIG={
 
   /* ---------- coaching staff (manager) ---------- */
   function staffCard(){
-    if(!S.member||S.member.role!=='manager')return '';
+    if(!S.member)return '';
+    var isMgr=S.member.role==='manager',isSt=S.member.role!=='parent';
     var st=S.members.filter(function(m){return m.role!=='parent';});
-    var list=st.map(function(m){return '<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line)"><b>'+esc(m.display_name||'Member')+'</b><span class="chip c-ok">'+(m.role==='manager'?'Manager':'Coach')+'</span></div>';}).join('')+
-      S.staffInv.map(function(s){return '<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line)"><span>'+esc(s.name||s.email)+'<br><span class="muted small">'+esc(s.email)+'</span></span><span class="wrap" style="flex:none;align-items:center"><span class="chip c-warn">Pending '+(s.role==='manager'?'manager':'coach')+'</span><button class="btn" data-act="sidel" data-id="'+s.id+'" aria-label="Remove invitation">✕</button></span></div>';}).join('');
-    var form=S.siOpen?'<div style="display:flex;flex-direction:column;gap:8px;padding-top:8px">'+fld('s-name','Name','','text','Name')+fld('s-email','Email','','email','name@example.com')+
+    var list=st.map(function(m){
+      var tag='<span class="chip c-ok">'+(m.role==='manager'?'Manager':'Coach')+'</span>';
+      if(isSt&&S.sedit===m.user_id){
+        return '<div style="display:flex;flex-direction:column;gap:8px;padding:10px 0;border-bottom:1px solid var(--hair)"><div class="row"><b>Edit '+(m.role==='manager'?'manager':'coach')+'</b>'+tag+'</div>'+fld('s-en','Name',S.sf.name,'text','Full name')+(S.noStaffPhone?'':fld('s-ep','Phone',S.sf.phone,'tel','Optional'))+'<div class="two"><button class="btn primary" data-act="ssave">Save</button><button class="btn" data-act="scancel">Cancel</button></div></div>';
+      }
+      var body='<span><b>'+esc(m.display_name||'Member')+'</b>'+(isSt&&m.phone?'<br><span class="muted small">'+esc(m.phone)+'</span>':'')+'</span><span class="wrap" style="flex:none;align-items:center;gap:6px">'+tag+(isSt?'<span class="muted" aria-hidden="true">›</span>':'')+'</span>';
+      return isSt?'<button class="row" style="all:unset;box-sizing:border-box;cursor:pointer;display:flex;justify-content:space-between;align-items:center;width:100%;min-height:48px;border-bottom:1px solid var(--hair)" data-act="sedit" data-id="'+m.user_id+'">'+body+'</button>':'<div class="row" style="min-height:44px;border-bottom:1px solid var(--hair)">'+body+'</div>';
+    }).join('')+
+      (isMgr?S.staffInv.map(function(x){return '<div class="row" style="padding:8px 0;border-bottom:1px solid var(--hair)"><span>'+esc(x.name||x.email)+'<br><span class="muted small">'+esc(x.email)+'</span></span><span class="wrap" style="flex:none;align-items:center"><span class="chip c-warn">Pending '+(x.role==='manager'?'manager':'coach')+'</span><button class="btn" data-act="sidel" data-id="'+x.id+'" aria-label="Remove invitation">✕</button></span></div>';}).join(''):'');
+    var form='';
+    if(isMgr)form=S.siOpen?'<div style="display:flex;flex-direction:column;gap:8px;padding-top:8px">'+fld('s-name','Name','','text','Name')+fld('s-email','Email','','email','name@example.com')+
       '<span class="muted small">They sign in with this email and join automatically.</span><div class="two"><button class="btn primary" data-act="siadd" data-id="coach">Add as coach</button><button class="btn primary" data-act="siadd" data-id="manager">Add as manager</button></div><button class="btn" data-act="sihide">Cancel</button></div>'
       :'<button class="btn" style="align-self:flex-start;margin-top:8px" data-act="sishow">+ Add coach or manager</button>';
     return '<div class="card"><span class="eyebrow">Coaching staff</span>'+list+form+'</div>';
@@ -937,7 +964,7 @@ window.APP_CONFIG={
   }
 
   async function loadExtra(){
-    var m=await sb.from('team_members').select('user_id,display_name,role').eq('team_id',S.team.id);S.members=m.error?[]:m.data;
+    await loadMembers();
     if(S.member.role==='manager'){var si=await sb.from('staff_invites').select('id,email,role,name').eq('team_id',S.team.id);S.staffInv=si.error?[]:si.data;}else S.staffInv=[];
     await loadChats();await loadStats();
     var sl=await sb.from('saved_lineups').select('id,name,field_size,formation,slots').eq('team_id',S.team.id);S.saved=sl.error?[]:sl.data;
@@ -957,7 +984,7 @@ window.APP_CONFIG={
     $('pill').style.display='none';$('menu').style.display=S.user?'inline-flex':'none';$('theme').style.display=S.user?'none':'inline-flex';
     var kd=S.user&&S.team?kids():[];
     $('sub').innerHTML=S.team?(shield('s')+esc(S.team.name+' · '+S.team.season+(S.member&&S.member.role!=='parent'?' · '+(S.member.role==='manager'?'Manager':'Coach'):''))):'My Soccer Team';
-    var fm=$('fam');if(fm){fm.style.display=kd.length?'':'none';fm.innerHTML=kd.length?(ic('users')+esc(kd.length===1?kd[0].name.split(' ')[0]+"'s family":kd.map(function(p){return p.name.split(' ')[0];}).join(' & '))):'';}
+    var fm=$('fam');if(fm){fm.style.display='none';fm.innerHTML=kd.length?(ic('users')+esc(kd.length===1?kd[0].name.split(' ')[0]+"'s family":kd.map(function(p){return p.name.split(' ')[0];}).join(' & '))):'';}
     if(v==='loading')html='<p class="muted">Loading…</p>';
     else if(v==='login'){html=loginView();ttl='Welcome';}
     else if(v==='create'){html=createView();ttl='New team';}
@@ -968,7 +995,7 @@ window.APP_CONFIG={
     else if(S.tab==='chat'){html=S.chan?chatOpen():chatList();ttl='Chat';}
     else if(S.tab==='game'){html=gameView();ttl='Game day';}
     else{html=teamTab();ttl='Team';}
-    if(S.menu&&S.user){var tm0=themeGet();html='<div class="card" role="menu" style="gap:4px"><span class="muted small">Signed in as '+esc(S.user.email||'')+'</span><span class="muted small">App version 18 · Dec 20</span><button class="btn" role="menuitem" style="display:flex;justify-content:space-between;width:100%" data-act="themecycle"><span>Appearance</span><b>'+(tm0==='dark'?'🌙 Dark':tm0==='light'?'☀️ Light':'🌓 Automatic')+'</b></button><button class="btn" role="menuitem" style="display:flex;justify-content:space-between;width:100%;color:var(--red-ink)" data-act="signout"><span>Sign out</span><span aria-hidden="true">›</span></button></div>'+html;}
+    if(S.menu&&S.user){var tm0=themeGet();html='<div class="card" role="menu" style="gap:4px"><span class="muted small">Signed in as '+esc(S.user.email||'')+'</span><span class="muted small">App version 21 · Dec 20</span><button class="btn" role="menuitem" style="display:flex;justify-content:space-between;width:100%" data-act="themecycle"><span>Appearance</span><b>'+(tm0==='dark'?'🌙 Dark':tm0==='light'?'☀️ Light':'🌓 Automatic')+'</b></button><button class="btn" role="menuitem" style="display:flex;justify-content:space-between;width:100%;color:var(--red-ink)" data-act="signout"><span>Sign out</span><span aria-hidden="true">›</span></button></div>'+html;}
     $('title').textContent=ttl;main.innerHTML=html;
     var showNav=v==='main'&&S.edit===null&&!S.ef;
     nav.style.display=showNav?'flex':'none';
@@ -995,7 +1022,7 @@ window.APP_CONFIG={
   }
   async function persist(){
     var d=S.ed,num=parseInt(d.number,10);if(isNaN(num))num=null;var pid=S.edit==='new'?null:S.edit;
-    var row={name:d.name,number:num};if(staff())row.position=d.position||'';
+    var row={name:d.name,number:num};if(staff())row.position=d.position||'';if(d.photoDirty&&!S.noPhoto)row.photo=d.photo||null;
     if(!pid){row.team_id=S.team.id;var r=await sb.from('players').insert(row).select('id').single();if(r.error)throw r.error;pid=r.data.id;S.edit=pid;}
     else{var u=await sb.from('players').update(row).eq('id',pid);if(u.error)throw u.error;}
     var keep=d.gd.filter(function(g){return g.name||g.email||g.phone;});
@@ -1005,15 +1032,16 @@ window.APP_CONFIG={
     if(gone.length){var x=await sb.from('guardians').delete().in('id',gone);if(x.error)throw x.error;}
     for(var i=0;i<keep.length;i++){
       var g=keep[i],gr={relation:g.relation,name:g.name,email:g.email,phone:g.phone};
-      if(g.id){gr.invite_status=g.email?g.invite_status:'none';if(g.user_id===null)gr.user_id=null;var y=await sb.from('guardians').update(gr).eq('id',g.id);if(y.error)throw y.error;}
-      else{gr.player_id=pid;if(g.user_id){gr.user_id=g.user_id;gr.invite_status='joined';}var z=await sb.from('guardians').insert(gr).select('id').single();if(z.error)throw z.error;g.id=z.data.id;}
+      var own=!!(g.email&&S.user.email&&g.email.toLowerCase()===S.user.email.toLowerCase());if(g.id){gr.invite_status=g.email?g.invite_status:'none';if(g.user_id===null)gr.user_id=null;if(own){gr.user_id=S.user.id;gr.invite_status='joined';}var y=await sb.from('guardians').update(gr).eq('id',g.id);if(y.error)throw y.error;}
+      else{gr.player_id=pid;if(g.user_id||own){gr.user_id=S.user.id;gr.invite_status='joined';}var z=await sb.from('guardians').insert(gr).select('id').single();if(z.error)throw z.error;g.id=z.data.id;}
     }
+    try{await sb.rpc('claim_invites');}catch(e){}
     d.gd=keep;return pid;
   }
   function startEdit(id){
     S.err='';S.msg='';S.confirmDel=false;S.edit=id;
-    if(id==='new')S.ed={name:'',number:'',position:'',gd:[{relation:'Mother',name:'',email:'',phone:'',invite_status:'none'}]};
-    else{var p=player(id);S.ed={name:p.name,number:p.number==null?'':p.number,position:p.position||'',gd:gOf(id).map(function(g){return Object.assign({},g);})};}
+    if(id==='new')S.ed={name:'',number:'',position:'',photo:'',gd:[{relation:'Mother',name:'',email:'',phone:'',invite_status:'none'}]};
+    else{var p=player(id);S.ed={name:p.name,number:p.number==null?'':p.number,position:p.position||'',photo:p.photo||'',gd:gOf(id).map(function(g){return Object.assign({},g);})};}
   }
   async function sendInvite(email){
     var r=await sb.auth.signInWithOtp({email:email,options:{emailRedirectTo:location.origin+location.pathname,shouldCreateUser:true}});
@@ -1051,7 +1079,7 @@ window.APP_CONFIG={
           S.ef.location=shortAddr(jj.display_name||(pos.coords.latitude.toFixed(5)+', '+pos.coords.longitude.toFixed(5)));S.locRes=[];}
         catch(er){S.err='Could not get your location. Allow location access for this app, or type the address.';}
         S.busy=false;
-      }else if(a==='gnew'){S.newGroup=true;S.grp=false;var mq=await sb.from('team_members').select('user_id,display_name,role').eq('team_id',S.team.id);if(!mq.error)S.members=mq.data;
+      }else if(a==='gnew'){S.newGroup=true;S.grp=false;await loadMembers();
       }else if(a==='ggroup'){S.grp=true;
       }else if(a==='dm'){
         var ex=S.chats.filter(function(c){return isDM(c)&&(S.cmem||[]).some(function(x){return x.chat_id===c.id&&x.user_id===id;});})[0];
@@ -1078,6 +1106,8 @@ window.APP_CONFIG={
         else{var ri=await sb.from('reactions').insert({message_id:id,user_id:S.user.id,emoji:emj});if(ri.error)throw ri.error;}
         await loadMsgs();
       }else if(a==='mdel'){var md=await sb.from('messages').delete().eq('id',id);if(md.error)throw md.error;S.selMsg=null;await loadMsgs();
+      }else if(a==='pphoto'){readForm();var pf=$('pfile');if(pf)pf.click();return;
+      }else if(a==='pphotodel'){readForm();S.ed.photo='';S.ed.photoDirty=true;
       }else if(a==='file'){var fi=$('file');if(fi)fi.click();return;
       }else if(a==='send'){S.busy=true;try{await sendMessage(null);}finally{S.busy=false;}
       }else if(a==='open'){var su=await sb.storage.from('chat-files').createSignedUrl(id,600);if(su.error)throw su.error;window.open(su.data.signedUrl,'_blank');return;
@@ -1085,6 +1115,16 @@ window.APP_CONFIG={
       }else if(a==='tvgo'){S.tab='team';S.teamView='stats';S.edit=null;
       }else if(a==='tv'){S.teamView=id;S.edit=null;
       }else if(a==='sidel'){var sd=await sb.from('staff_invites').delete().eq('id',id);if(sd.error)throw sd.error;await loadExtra();
+      }else if(a==='sedit'){var sm=S.members.filter(function(x){return x.user_id===id;})[0];if(sm){S.sedit=id;S.sf={name:sm.display_name||'',phone:sm.phone||''};}
+      }else if(a==='scancel'){S.sedit=null;
+      }else if(a==='ssave'){
+        var nn=val('s-en').trim();if(!nn)throw new Error('Enter a name.');
+        var up={display_name:nn};if(!S.noStaffPhone){var ph=$('s-ep');up.phone=ph?ph.value.trim():'';}
+        var ur=await sb.from('team_members').update(up).eq('team_id',S.team.id).eq('user_id',S.sedit).select('user_id');
+        if(ur.error)throw ur.error;
+        if(!ur.data||!ur.data.length)throw new Error('You do not have permission to edit this person.');
+        if(S.sedit===S.user.id){S.member.display_name=nn;}
+        S.sedit=null;await loadMembers();S.msg='Saved.';
       }else if(a==='sishow'){S.siOpen=true;
       }else if(a==='sihide'){S.siOpen=false;
       }else if(a==='siadd'){
@@ -1204,6 +1244,7 @@ window.APP_CONFIG={
       var did=t.getAttribute('data-assign'),pid=t.value;
       sb.from('event_duties').update({player_id:pid}).eq('id',did).then(function(r){if(r.error){fail(r.error);render();return;}loadEvents().then(render);});
     }
+    if(t.id==='pfile'){var pf2=t.files&&t.files[0];t.value='';if(pf2){readForm();squareImage(pf2,240).then(function(u){S.ed.photo=u;S.ed.photoDirty=true;render();}).catch(fail);}return;}
     if(t.id==='file'){var f=t.files&&t.files[0];t.value='';if(f){S.busy=true;render();sendMessage(f).catch(function(e){fail(e);}).then(function(){S.busy=false;render();});}return;}
     if(t.id==='g-ev'){S.gameEv=t.value;S.G=null;render();return;}
     if(t.id==='e-oppsel'){readEf();if(S.ef){if(t.value==='__new'){S.ef.oppNew=true;S.ef.opponent='';}else{S.ef.oppNew=false;S.ef.opponent=t.value;}render();}return;}
