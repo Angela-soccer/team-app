@@ -280,7 +280,7 @@ nav{border-top:1px solid var(--hair)}
     <div style="min-width:0;flex:1"><small id="sub">Team App</small><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><h1 id="title">Team</h1><span class="chip c-ok" id="fam" style="display:none"></span></div></div>
     <button class="pill" id="theme" aria-label="Appearance" title="Appearance" style="border:none;min-width:44px;padding:0;justify-content:center">◐</button>
     <button class="pill" id="menu" aria-label="Menu" aria-haspopup="true" style="border:none;display:none;min-width:44px;padding:0;justify-content:center;font-size:22px;background:none" data-act="menu">⋯</button>
-    <button class="pill" id="pill" style="border:none;display:none" data-act="signout">Sign out</button>
+    <button class="pill" id="pill" hidden style="border:none;display:none" data-act="signout">Sign out</button>
   </header>
   <main id="main"><p class="muted">Loading…</p></main>
   <nav id="nav" aria-label="Main navigation" style="display:none"></nav>
@@ -995,7 +995,7 @@ window.APP_CONFIG={
     else if(S.tab==='chat'){html=S.chan?chatOpen():chatList();ttl='Chat';}
     else if(S.tab==='game'){html=gameView();ttl='Game day';}
     else{html=teamTab();ttl='Team';}
-    if(S.menu&&S.user){var tm0=themeGet();html='<div class="card" role="menu" style="gap:4px"><span class="muted small">Signed in as '+esc(S.user.email||'')+'</span><span class="muted small">App version 21 · Dec 20</span><button class="btn" role="menuitem" style="display:flex;justify-content:space-between;width:100%" data-act="themecycle"><span>Appearance</span><b>'+(tm0==='dark'?'🌙 Dark':tm0==='light'?'☀️ Light':'🌓 Automatic')+'</b></button><button class="btn" role="menuitem" style="display:flex;justify-content:space-between;width:100%;color:var(--red-ink)" data-act="signout"><span>Sign out</span><span aria-hidden="true">›</span></button></div>'+html;}
+    if(S.menu&&S.user){var tm0=themeGet();html='<div class="card" role="menu" style="gap:4px"><span class="muted small">Signed in as '+esc(S.user.email||'')+'</span><span class="muted small">App version 22 · Dec 20</span><button class="btn" role="menuitem" style="display:flex;justify-content:space-between;width:100%" data-act="themecycle"><span>Appearance</span><b>'+(tm0==='dark'?'🌙 Dark':tm0==='light'?'☀️ Light':'🌓 Automatic')+'</b></button></div>'+html;}
     $('title').textContent=ttl;main.innerHTML=html;
     var showNav=v==='main'&&S.edit===null&&!S.ef;
     nav.style.display=showNav?'flex':'none';
