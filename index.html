@@ -241,7 +241,7 @@ header.top .pill{min-height:44px;display:inline-flex;align-items:center;gap:6px;
 header.top #pill{background:none;color:var(--accent);font-size:15px;font-weight:700;padding:0 6px}
 header.top #theme{background:none;font-size:20px}
 #fam{background:var(--accent-soft);color:var(--accent-soft-ink);font-weight:700;font-size:13px}
-nav button[aria-current="page"]{font-weight:700}
+nav button[aria-current="page"]{font-weight:700;background:var(--accent-soft);border-radius:14px;margin:0 2px}
 .rsv{display:flex;gap:6px;flex-wrap:wrap}
 .rsv .btn{min-height:34px;padding:0 14px;border-radius:10px;font-size:14px;flex:none}
 </style></head><body>
@@ -601,10 +601,9 @@ window.APP_CONFIG={
       var cl=ncp?(ncp[0]==='No reply'?['RSVP needed','c-warn']:[ncp[0],ncp[1]]):null;
       h+='<div class="card" style="gap:10px"><div class="row"><span class="sec">Next game</span>'+(cl?'<span class="chip '+cl[1]+'" style="min-height:28px">'+cl[0]+'</span>':'')+'</div>'+
         '<div class="hrow">'+shield()+'<b style="font-size:22px;line-height:1.15">'+esc(title(ng))+'</b></div>'+
-        '<div class="irow">'+ic('cal')+'<span>'+DAYS[d.getDay()]+', '+MON[d.getMonth()]+' '+d.getDate()+'</span></div>'+
-        '<div class="irow">'+ic('clock')+'<span>'+tm(d)+(ng.ends_at?' – '+tm(new Date(ng.ends_at)):'')+'</span></div>'+
-        (lp.addr?'<div class="irow">'+ic('pin')+'<a href="'+mapsUrl(lp.addr)+'" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline;text-decoration-color:var(--line)">'+esc(lp.addr)+'</a></div>':'')+
-        ((lp.fld||ng.home_away)?'<div class="irow m">'+shieldBlue()+'<span>'+esc(lp.fld||'')+(lp.fld&&ng.home_away?' · ':'')+esc(ng.home_away||'')+'</span></div>':'')+
+        '<div class="muted" style="display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;line-height:1.5"><span>'+tm(d)+'</span><span>·</span><span>'+DAYS[d.getDay()]+', '+MON[d.getMonth()]+' '+d.getDate()+'</span>'+
+        (lp.addr?'<span>·</span><a href="'+mapsUrl(lp.addr)+'" target="_blank" rel="noopener" style="color:inherit;display:inline-flex;align-items:center;gap:3px">'+ic('pin')+esc(lp.addr)+'</a>':'')+
+        (lp.fld?'<span>·</span><span>'+esc(lp.fld)+'</span>':'')+'</div>'+
         (k.map(function(p){return rsvpButtons(ng,p,k.length>1?p.name:'');}).join(''))+'<button class="btn link" style="align-self:flex-start;min-height:44px" data-act="evgo" data-id="'+ng.id+'">Details ›</button></div>';
     }else h+='<div class="note">No upcoming game yet.'+(staff()?' Add one in Calendar.':'')+'</div>';
     var R=S.record;
