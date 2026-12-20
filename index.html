@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Team App</title>
 <link rel="manifest" href="manifest.json?v=2">
-<meta name="app-version" content="23">
+<meta name="app-version" content="24">
 <meta name="theme-color" content="#1F7A4D">
 <script>try{var __t=localStorage.getItem("tf-theme");if(__t==="dark"||__t==="light")document.documentElement.setAttribute("data-theme",__t);}catch(e){}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -294,7 +294,7 @@ window.APP_CONFIG={
 };
 (function(){
   'use strict';
-  var APP_VER=23;
+  var APP_VER=24;
   var sb=window.supabase.createClient(APP_CONFIG.url,APP_CONFIG.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   var S={user:null,member:null,team:null,players:[],guardians:[],events:[],rsvps:[],duties:[],dutyOpts:[],
     tab:'home',calView:'up',members:[],staffInv:[],chats:[],last:{},chan:null,msgs:[],reacts:[],urls:{},reply:null,selMsg:null,draft:'',newGroup:false,chatDel:false,record:null,pstats:[],teamView:'roster',G:null,gameEv:null,saved:[],customForms:{5:[],7:[],9:[],11:[]},team_mode:'minutes',calView0:0,evId:null,evTab:'details',pick:null,ef:null,efDel:false,
@@ -519,7 +519,7 @@ window.APP_CONFIG={
   }
   function avatar(photo,fallback,size){var st='width:'+size+'px;height:'+size+'px';return photo?'<img class="phimg" src="'+esc(photo)+'" alt="" style="'+st+'">':'<span class="num" style="'+st+'">'+esc(fallback==null?'':fallback)+'</span>';}
   function photoBlock(d){
-    if(S.noPhoto)return '';
+    if(S.noPhoto)return '<span class="note">Photos are not enabled yet. In Supabase, run schema3.sql once, then reopen the app.</span>';
     return '<div class="hrow" style="padding:6px 0"><input type="file" id="pfile" hidden accept="image/*">'+avatar(d.photo,d.number,72)+'<span style="display:flex;flex-direction:column;gap:6px"><button class="btn" data-act="pphoto">'+(d.photo?'Change photo':'Add photo')+'</button>'+(d.photo?'<button class="btn" style="color:var(--red-ink)" data-act="pphotodel">Remove photo</button>':'')+'</span></div>';
   }
   function selfIdx(){var d=S.ed;for(var i=0;i<d.gd.length;i++){if(d.gd[i].user_id===S.user.id)return i;}return -1;}
