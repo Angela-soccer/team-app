@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Team App</title>
 <link rel="manifest" href="manifest.json?v=2">
-<meta name="app-version" content="28">
+<meta name="app-version" content="29">
 <meta name="theme-color" content="#1F7A4D">
 <script>try{var __t=localStorage.getItem("tf-theme");if(__t==="dark"||__t==="light")document.documentElement.setAttribute("data-theme",__t);}catch(e){}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -294,7 +294,7 @@ window.APP_CONFIG={
 };
 (function(){
   'use strict';
-  var APP_VER=28;
+  var APP_VER=29;
   var sb=window.supabase.createClient(APP_CONFIG.url,APP_CONFIG.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   var S={user:null,member:null,team:null,players:[],guardians:[],events:[],rsvps:[],duties:[],dutyOpts:[],
     tab:'home',calView:'up',refs:[],rgames:[],rg:null,refView:'games',noRefs:false,members:[],staffInv:[],chats:[],last:{},chan:null,msgs:[],reacts:[],urls:{},reply:null,selMsg:null,draft:'',newGroup:false,chatDel:false,record:null,pstats:[],teamView:'roster',G:null,gameEv:null,saved:[],customForms:{5:[],7:[],9:[],11:[]},team_mode:'minutes',calView0:0,evId:null,evTab:'details',pick:null,ef:null,efDel:false,
@@ -1016,9 +1016,13 @@ window.APP_CONFIG={
     var cur=refsOf(g.id,pos)[idx],mineHere=S.refs.some(function(r){return r.game_id===g.id&&r.user_id===S.user.id;});
     var me=cur&&cur.user_id===S.user.id,right='';
     if(cur){right='<b>'+esc(memberName(cur.user_id))+(me?' <span class="chip c-ok">You</span>':'')+'</b>'+((me&&!past)?' <button class="btn" style="min-height:30px;padding:0 10px" data-act="rgleave" data-id="'+cur.id+'">Withdraw</button>':(staff()&&!me?' <button class="btn" style="min-height:30px;padding:0 10px;color:var(--red-ink)" data-act="rgleave" data-id="'+cur.id+'" aria-label="Remove">✕</button>':''));}
-    else if(past)right='<span class="muted">—</span>';
-    else if(mineHere)right='<span class="muted">Open</span>';
-    else right='<button class="btn primary" style="min-height:30px;padding:0 14px;flex:none" data-act="rgjoin" data-id="'+g.id+'|'+pos+'">Sign up</button>';
+    else{
+      var inGame=S.refs.filter(function(r){return r.game_id===g.id;}).map(function(r){return r.user_id;});
+      var asg=staff()?'<select data-rgassign="'+g.id+'|'+pos+'" aria-label="Assign" style="max-width:130px"><option value="">Assign…</option>'+S.members.filter(function(m){return m.user_id&&inGame.indexOf(m.user_id)<0;}).map(function(m){return '<option value="'+m.user_id+'">'+esc(m.display_name||'Member')+'</option>';}).join('')+'</select>':'';
+      if(past)right=asg||'<span class="muted">—</span>';
+      else if(mineHere)right=asg||'<span class="muted">Open</span>';
+      else right=asg+'<button class="btn primary" style="min-height:30px;padding:0 14px;flex:none" data-act="rgjoin" data-id="'+g.id+'|'+pos+'">'+(staff()?'Me':'Sign up')+'</button>';
+    }
     return '<div class="row" style="padding:5px 0;align-items:center"><span class="muted">'+label+'</span><span style="display:flex;gap:8px;align-items:center">'+right+'</span></div>';
   }
   function refGame(g){
@@ -1066,6 +1070,9 @@ window.APP_CONFIG={
       }else if(a==='rgjoin'){
         var p=id.split('|'),i=await sb.from('ref_assignments').insert({game_id:p[0],user_id:S.user.id,position:p[1]});
         if(i.error)throw i.error;await loadRefs();S.msg='You are signed up. Thank you!';
+      }else if(a==='rgassign'){
+        var q=id.split('|'),ai=await sb.from('ref_assignments').insert({game_id:q[0],user_id:q[2],position:q[1]});
+        if(ai.error)throw ai.error;await loadRefs();S.msg='Added.';
       }else if(a==='rgleave'){
         var l=await sb.from('ref_assignments').delete().eq('id',id);if(l.error)throw l.error;await loadRefs();
       }
@@ -1343,6 +1350,7 @@ window.APP_CONFIG={
   $('theme').addEventListener('click',function(){var m=themeGet(),n=m==='auto'?'dark':m==='dark'?'light':'auto';try{localStorage.setItem('tf-theme',n);}catch(e){}themeApply(n);S.msg=n==='auto'?'Appearance: automatic (follows your phone).':n==='dark'?'Dark mode on.':'Light mode on.';render();});
   document.addEventListener('change',function(ev){
     var t=ev.target;
+    if(t.getAttribute&&t.getAttribute('data-rgassign')){if(t.value)act('rgassign',t.getAttribute('data-rgassign')+'|'+t.value).then(render);return;}
     if(t.getAttribute&&t.getAttribute('data-assign')&&t.value){
       var did=t.getAttribute('data-assign'),pid=t.value;
       sb.from('event_duties').update({player_id:pid}).eq('id',did).then(function(r){if(r.error){fail(r.error);render();return;}loadEvents().then(render);});
