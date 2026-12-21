@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Team App</title>
 <link rel="manifest" href="manifest.json?v=2">
-<meta name="app-version" content="29">
+<meta name="app-version" content="30">
 <meta name="theme-color" content="#1F7A4D">
 <script>try{var __t=localStorage.getItem("tf-theme");if(__t==="dark"||__t==="light")document.documentElement.setAttribute("data-theme",__t);}catch(e){}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -294,10 +294,10 @@ window.APP_CONFIG={
 };
 (function(){
   'use strict';
-  var APP_VER=29;
+  var APP_VER=30;
   var sb=window.supabase.createClient(APP_CONFIG.url,APP_CONFIG.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   var S={user:null,member:null,team:null,players:[],guardians:[],events:[],rsvps:[],duties:[],dutyOpts:[],
-    tab:'home',calView:'up',refs:[],rgames:[],rg:null,refView:'games',noRefs:false,members:[],staffInv:[],chats:[],last:{},chan:null,msgs:[],reacts:[],urls:{},reply:null,selMsg:null,draft:'',newGroup:false,chatDel:false,record:null,pstats:[],teamView:'roster',G:null,gameEv:null,saved:[],customForms:{5:[],7:[],9:[],11:[]},team_mode:'minutes',calView0:0,evId:null,evTab:'details',pick:null,ef:null,efDel:false,
+    tab:'home',calView:'up',refs:[],rgames:[],rg:null,rpe:null,noRefCols:false,refView:'games',noRefs:false,members:[],staffInv:[],chats:[],last:{},chan:null,msgs:[],reacts:[],urls:{},reply:null,selMsg:null,draft:'',newGroup:false,chatDel:false,record:null,pstats:[],teamView:'roster',G:null,gameEv:null,saved:[],customForms:{5:[],7:[],9:[],11:[]},team_mode:'minutes',calView0:0,evId:null,evTab:'details',pick:null,ef:null,efDel:false,
     edit:null,ed:null,msg:'',err:'',busy:false,view:'loading',codeStep:false,sentTo:''};
   var RELS=['Mother','Father','Guardian'];
   var EMAILRE=/^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -571,7 +571,8 @@ window.APP_CONFIG={
   /* ---------- chat ---------- */
   var REACT=['👍','❤️','😂','👏','🙏','⚽'];
   async function loadMembers(){
-    var m=await sb.from('team_members').select('user_id,display_name,role,phone').eq('team_id',S.team.id);
+    var m=await sb.from('team_members').select('user_id,display_name,role,phone,ref_certified,ref_willing').eq('team_id',S.team.id);
+    if(m.error){S.noRefCols=true;m=await sb.from('team_members').select('user_id,display_name,role,phone').eq('team_id',S.team.id);}else S.noRefCols=false;
     if(m.error){S.noStaffPhone=true;m=await sb.from('team_members').select('user_id,display_name,role').eq('team_id',S.team.id);}else S.noStaffPhone=false;
     S.members=m.error?[]:m.data;
   }
@@ -670,6 +671,7 @@ window.APP_CONFIG={
     var ng=up.filter(function(e){return e.type==='Game';})[0]||null;
     var pend=0;if(k.length)up.forEach(function(e){k.forEach(function(p){if(rs(e.id,p.id)==='pending')pend++;});});
     var h='';
+    if(S.members.length&&!S.noRefCols&&!refAnswered(myRef()))h+='<div class="card focus"><div class="row"><span><b>Referee information</b><br><span class="muted small">Quick question, answer once.</span></span><button class="btn primary" style="flex:none" data-act="tab" data-id="refs">Answer</button></div></div>';
     if(ng){var d=new Date(ng.starts_at);
       var ncp=k.length===1?chipFor(rs(ng.id,k[0].id)):null,lp=locParts(ng.location);
       var cl=ncp?(ncp[0]==='No reply'?['RSVP needed','c-warn']:[ncp[0],ncp[1]]):null;
@@ -1007,6 +1009,17 @@ window.APP_CONFIG={
     var r=await sb.from('ref_assignments').select('id,game_id,user_id,position,created_at').order('created_at',{ascending:true});
     S.noRefs=false;S.rgames=g.data;S.refs=r.error?[]:r.data;
   }
+  function myRef(){return S.members.filter(function(m){return S.user&&m.user_id===S.user.id;})[0]||{};}
+  function refAnswered(m){return m&&m.ref_certified!=null&&m.ref_willing!=null;}
+  function inPool(uid){var m=S.members.filter(function(x){return x.user_id===uid;})[0];return !!m&&m.ref_willing===true;}
+  function refChips(m){return (m.ref_certified===true?'<span class="chip c-ok">Certified</span>':m.ref_certified===false?'<span class="chip c-no">Not certified</span>':'')+' '+(m.ref_willing===true?'<span class="chip c-ok">Willing</span>':m.ref_willing===false?'<span class="chip c-no">Not willing</span>':'<span class="chip c-warn">No answer</span>');}
+  function yn(id,label,v){return '<label class="fld"><span>'+label+'</span><select id="'+id+'"><option value="">Choose…</option><option value="yes"'+(v===true?' selected':'')+'>Yes</option><option value="no"'+(v===false?' selected':'')+'>No</option></select></label>';}
+  function refAskCard(uid,isSelf){
+    var m=S.members.filter(function(x){return x.user_id===uid;})[0]||{};
+    return '<div class="card"><b>'+(isSelf?'Referee information':esc(m.display_name||'Member'))+'</b>'+(isSelf?'<span class="muted small">Not every parent referees, so please tell us once. You will not be able to change this later: if it changes, ask the manager or coach.</span>':'')+
+      yn('rf-cert',isSelf?'Are you a certified referee?':'Certified referee?',m.ref_certified)+yn('rf-will',isSelf?'Are you willing to referee games?':'Willing to referee games?',m.ref_willing)+
+      '<div class="two"><button class="btn primary" data-act="rfsave" data-id="'+uid+'"'+(S.busy?' disabled':'')+'>Save</button>'+(isSelf?'':'<button class="btn" data-act="rfcancel">Cancel</button>')+'</div></div>';
+  }
   function rgById(id){return (S.rgames||[]).filter(function(g){return g.id===id;})[0];}
   function rgPast(g){return new Date(g.starts_at).getTime()+5400000<Date.now();}
   function refsOf(gid,pos){return S.refs.filter(function(r){return r.game_id===gid&&r.position===pos;});}
@@ -1018,9 +1031,9 @@ window.APP_CONFIG={
     if(cur){right='<b>'+esc(memberName(cur.user_id))+(me?' <span class="chip c-ok">You</span>':'')+'</b>'+((me&&!past)?' <button class="btn" style="min-height:30px;padding:0 10px" data-act="rgleave" data-id="'+cur.id+'">Withdraw</button>':(staff()&&!me?' <button class="btn" style="min-height:30px;padding:0 10px;color:var(--red-ink)" data-act="rgleave" data-id="'+cur.id+'" aria-label="Remove">✕</button>':''));}
     else{
       var inGame=S.refs.filter(function(r){return r.game_id===g.id;}).map(function(r){return r.user_id;});
-      var asg=staff()?'<select data-rgassign="'+g.id+'|'+pos+'" aria-label="Assign" style="max-width:130px"><option value="">Assign…</option>'+S.members.filter(function(m){return m.user_id&&inGame.indexOf(m.user_id)<0;}).map(function(m){return '<option value="'+m.user_id+'">'+esc(m.display_name||'Member')+'</option>';}).join('')+'</select>':'';
+      var asg=staff()?'<select data-rgassign="'+g.id+'|'+pos+'" aria-label="Assign" style="max-width:130px"><option value="">Assign…</option>'+S.members.filter(function(m){return m.user_id&&m.ref_willing===true&&inGame.indexOf(m.user_id)<0;}).map(function(m){return '<option value="'+m.user_id+'">'+esc(m.display_name||'Member')+'</option>';}).join('')+'</select>':'';
       if(past)right=asg||'<span class="muted">—</span>';
-      else if(mineHere)right=asg||'<span class="muted">Open</span>';
+      else if(mineHere||!inPool(S.user.id))right=asg||'<span class="muted">Open</span>';
       else right=asg+'<button class="btn primary" style="min-height:30px;padding:0 14px;flex:none" data-act="rgjoin" data-id="'+g.id+'|'+pos+'">'+(staff()?'Me':'Sign up')+'</button>';
     }
     return '<div class="row" style="padding:5px 0;align-items:center"><span class="muted">'+label+'</span><span style="display:flex;gap:8px;align-items:center">'+right+'</span></div>';
@@ -1038,11 +1051,18 @@ window.APP_CONFIG={
       (f.id?'<button class="btn" style="color:var(--red-ink)" data-act="rgdel">'+(S.rgDel?'Tap again to delete this game':'Delete game')+'</button>':'');
   }
   function refsView(){
-    var seg='<div class="seg" role="tablist">'+[['games','Games'],['tally','Tally']].map(function(v){return '<button role="tab" aria-selected="'+(S.refView===v[0])+'" data-act="rv" data-id="'+v[0]+'">'+v[1]+'</button>';}).join('')+'</div>';
+    var seg='<div class="seg" role="tablist">'+[['games','Games'],['tally','Tally'],['pool','Referees']].map(function(v){return '<button role="tab" aria-selected="'+(S.refView===v[0])+'" data-act="rv" data-id="'+v[0]+'">'+v[1]+'</button>';}).join('')+'</div>';
     if(S.noRefs)return seg+'<div class="note">The referee list needs one more setup step: run <b>schema6.sql</b> in Supabase (SQL Editor), then reopen the app.</div>';
+    if(S.noRefCols)return seg+'<div class="note">One more setup step: run <b>schema8.sql</b> in Supabase (SQL Editor), then reopen the app.</div>';
+    if(!refAnswered(myRef()))return seg+refAskCard(S.user.id,true)+note();
+    if(S.refView==='pool'){
+      var pm=S.members.filter(function(m){return m.user_id&&(staff()||m.ref_willing===true);});
+      return seg+'<div class="muted small" style="padding:4px 0">'+(staff()?'Everyone who has joined the app and their referee answers. Tap Edit to change one.':'Parents who are willing to referee.')+'</div>'+
+        (pm.map(function(m){return S.rpe===m.user_id?refAskCard(m.user_id,false):'<div class="card"><div class="row"><span><b>'+esc(m.display_name||'Member')+'</b><br>'+refChips(m)+'</span>'+(staff()?'<button class="btn" style="flex:none;min-height:30px;padding:0 12px" data-act="rfedit" data-id="'+m.user_id+'">Edit</button>':'')+'</div></div>';}).join('')||'<div class="note">Nobody has said they are willing yet.</div>')+note();
+    }
     var games=S.rgames||[],up=games.filter(function(g){return !rgPast(g);}),hi=games.filter(rgPast).reverse();
     if(S.refView==='tally'){
-      var rows=S.members.filter(function(m){return m.user_id;}).map(function(m){return {m:m,cr:refCount(m.user_id,'CR',true),ar:refCount(m.user_id,'AR',true),nx:refCount(m.user_id,null,false)};});
+      var rows=S.members.filter(function(m){return m.user_id&&(m.ref_willing===true||S.refs.some(function(r){return r.user_id===m.user_id;}));}).map(function(m){return {m:m,cr:refCount(m.user_id,'CR',true),ar:refCount(m.user_id,'AR',true),nx:refCount(m.user_id,null,false)};});
       rows.sort(function(a,b){return (b.cr+b.ar)-(a.cr+a.ar)||String(a.m.display_name).localeCompare(String(b.m.display_name));});
       return seg+'<div class="muted small" style="padding:4px 0">Games already refereed, by position. “Next” = signed up and still to come.</div>'+
         '<div class="card"><div class="row" style="padding:4px 0"><span class="muted small" style="flex:1">Referee</span><span class="muted small" style="width:44px;text-align:center">CR</span><span class="muted small" style="width:44px;text-align:center">AR</span><span class="muted small" style="width:50px;text-align:center">Total</span><span class="muted small" style="width:44px;text-align:center">Next</span></div>'+
@@ -1070,6 +1090,13 @@ window.APP_CONFIG={
       }else if(a==='rgjoin'){
         var p=id.split('|'),i=await sb.from('ref_assignments').insert({game_id:p[0],user_id:S.user.id,position:p[1]});
         if(i.error)throw i.error;await loadRefs();S.msg='You are signed up. Thank you!';
+      }else if(a==='rfedit'){S.rpe=id;
+      }else if(a==='rfcancel'){S.rpe=null;
+      }else if(a==='rfsave'){
+        var c=val('rf-cert'),w=val('rf-will');if(!c||!w){S.err='Please answer both questions.';return;}
+        var ru=await sb.from('team_members').update({ref_certified:c==='yes',ref_willing:w==='yes'}).eq('team_id',S.team.id).eq('user_id',id).select();
+        if(ru.error)throw ru.error;if(!ru.data||!ru.data.length)throw new Error('Not allowed. Ask the manager or coach to change it.');
+        S.rpe=null;await loadMembers();S.msg='Saved.';
       }else if(a==='rgassign'){
         var q=id.split('|'),ai=await sb.from('ref_assignments').insert({game_id:q[0],user_id:q[2],position:q[1]});
         if(ai.error)throw ai.error;await loadRefs();S.msg='Added.';
@@ -1262,7 +1289,7 @@ window.APP_CONFIG={
         var c=await sb.rpc('create_team',{team_name:S.team_name,team_season:S.season,my_name:S.my_name});
         S.busy=false;if(c.error)throw c.error;await loadAll();
       }else if(a==='rv'){S.refView=id;
-      }else if(a.indexOf('rg')===0){await rgAct(a,id);
+      }else if(a.indexOf('rg')===0||a.indexOf('rf')===0){await rgAct(a,id);
       }else if(a==='tab'){S.tab=id;S.evId=null;S.pick=null;S.chan=null;S.newGroup=false;S.selMsg=null;if(id==='game'||id==='home')await loadEvents();if(id==='refs'){await loadMembers();await loadRefs();}if(id==='chat')await loadChats();window.scrollTo(0,0);
       }else if(a==='cv'){S.calView=id;
       }else if(a==='evopen'){S.evId=id;S.evTab='details';S.pick=null;window.scrollTo(0,0);
