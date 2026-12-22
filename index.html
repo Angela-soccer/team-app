@@ -3,8 +3,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Team App</title>
 <link rel="manifest" href="manifest.json?v=2">
-<meta name="app-version" content="33">
+<meta name="app-version" content="34">
 <meta name="theme-color" content="#FFFFFF">
+<link rel="preconnect" href="https://qebkzrsadltkavkvnalk.supabase.co" crossorigin><link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <script>try{var __t=localStorage.getItem("tf-theme");if(__t==="dark"||__t==="light")document.documentElement.setAttribute("data-theme",__t);}catch(e){}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -307,7 +308,7 @@ window.APP_CONFIG={
 };
 (function(){
   'use strict';
-  var APP_VER=33;
+  var APP_VER=34;
   var sb=window.supabase.createClient(APP_CONFIG.url,APP_CONFIG.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   var S={user:null,member:null,team:null,players:[],guardians:[],events:[],rsvps:[],duties:[],dutyOpts:[],
     tab:'home',calView:'up',gameSeg:'live',refSub:'up',refs:[],rgames:[],rg:null,rpe:null,noRefCols:false,refView:'games',noRefs:false,members:[],staffInv:[],chats:[],last:{},chan:null,msgs:[],reacts:[],urls:{},reply:null,selMsg:null,draft:'',newGroup:false,chatDel:false,record:null,pstats:[],teamView:'roster',G:null,gameEv:null,saved:[],customForms:{5:[],7:[],9:[],11:[]},team_mode:'minutes',calView0:0,evId:null,evTab:'details',pick:null,ef:null,efDel:false,
@@ -337,17 +338,29 @@ window.APP_CONFIG={
     if(m.error)throw m.error;
     if(!m.data.length){S.member=null;S.view='create';return;}
     S.member=m.data[0];
-    var t=await sb.from('teams').select('id,name,season,time_mode').eq('id',S.member.team_id).single();if(t.error)throw t.error;S.team=t.data;S.team_mode=t.data.time_mode||'minutes';
-    var p=await sb.from('players').select('id,name,number,position,photo').eq('team_id',S.team.id).order('number',{ascending:true});if(p.error){S.noPhoto=true;p=await sb.from('players').select('id,name,number,position').eq('team_id',S.team.id).order('number',{ascending:true});}else S.noPhoto=false;if(p.error)throw p.error;S.players=p.data;
-    var g=await sb.from('guardians').select('id,player_id,user_id,relation,name,email,phone,invite_status').order('created_at',{ascending:true});if(g.error)throw g.error;S.guardians=g.data;
-    await loadEvents();await loadExtra();
+    var tid=S.member.team_id;S.team={id:tid};
+    S.chats=S.chats||[];S.cmem=S.cmem||[];S.last=S.last||{};S.recent=S.recent||{};S.saved=S.saved||[];S.customForms=S.customForms||{5:[],7:[],9:[],11:[]};S.pstats=S.pstats||[];S.staffInv=S.staffInv||[];
+    var res=await Promise.all([
+      sb.from('teams').select('id,name,season,time_mode').eq('id',tid).single(),
+      (async function(){var p=await sb.from('players').select('id,name,number,position,photo').eq('team_id',tid).order('number',{ascending:true});if(p.error){S.noPhoto=true;p=await sb.from('players').select('id,name,number,position').eq('team_id',tid).order('number',{ascending:true});}else S.noPhoto=false;return p;})(),
+      sb.from('guardians').select('id,player_id,user_id,relation,name,email,phone,invite_status').order('created_at',{ascending:true}),
+      loadEvents(),loadMembers()]);
+    var t=res[0],p=res[1],g=res[2];
+    if(t.error)throw t.error;S.team=t.data;S.team_mode=t.data.time_mode||'minutes';
+    if(p.error)throw p.error;S.players=p.data;
+    if(g.error)throw g.error;S.guardians=g.data;
     if(S.view==='loading'||S.view==='create'||S.view==='login')S.view='main';
+    S.later=loadLater().then(function(){softRender();}).catch(function(e){fail(e,'Could not load');softRender();});
   }
+  function softRender(){var a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return;if(S.view==='main')render();}
   async function loadEvents(){
-    var e=await sb.from('events').select('*').eq('team_id',S.team.id).order('starts_at',{ascending:true});if(e.error)throw e.error;S.events=e.data;
-    var r=await sb.from('rsvps').select('event_id,player_id,status');if(r.error)throw r.error;S.rsvps=r.data;
-    var d=await sb.from('event_duties').select('id,event_id,label,player_id').order('label',{ascending:true});if(d.error)throw d.error;S.duties=d.data;
-    var o=await sb.from('duty_options').select('label').eq('team_id',S.team.id).order('label',{ascending:true});if(o.error)throw o.error;S.dutyOpts=o.data.map(function(x){return x.label;});
+    var r=await Promise.all([
+      sb.from('events').select('*').eq('team_id',S.team.id).order('starts_at',{ascending:true}),
+      sb.from('rsvps').select('event_id,player_id,status'),
+      sb.from('event_duties').select('id,event_id,label,player_id').order('label',{ascending:true}),
+      sb.from('duty_options').select('label').eq('team_id',S.team.id).order('label',{ascending:true})]);
+    for(var i=0;i<4;i++)if(r[i].error)throw r[i].error;
+    S.events=r[0].data;S.rsvps=r[1].data;S.duties=r[2].data;S.dutyOpts=r[3].data.map(function(x){return x.label;});
   }
   function gOf(pid){return S.guardians.filter(function(g){return g.player_id===pid;});}
   function mine(pid){return S.user&&gOf(pid).some(function(g){return g.user_id===S.user.id;});}
@@ -635,7 +648,7 @@ window.APP_CONFIG={
   }
   async function loadChats(){
     var c=await sb.from('chats').select('id,name,is_default,created_by').eq('team_id',S.team.id).order('created_at',{ascending:true});if(c.error)throw c.error;S.chats=c.data;var cmq=await sb.from('chat_members').select('chat_id,user_id');S.cmem=cmq.error?[]:cmq.data;
-    for(var i=0;i<S.chats.length;i++){var l=await sb.from('messages').select('id,user_id,body,attachment_name,attachment_path,created_at').eq('chat_id',S.chats[i].id).order('created_at',{ascending:false}).limit(2);if(!l.error){S.last[S.chats[i].id]=l.data[0]||null;S.recent=S.recent||{};S.recent[S.chats[i].id]=l.data.slice().reverse();var ap=l.data.filter(function(x){return x.attachment_path&&/\.(jpe?g|png|gif|webp)$/i.test(x.attachment_path)&&!S.urls[x.attachment_path];});for(var ai=0;ai<ap.length;ai++){var su0=await sb.storage.from('chat-files').createSignedUrl(ap[ai].attachment_path,3600);if(!su0.error&&su0.data)S.urls[ap[ai].attachment_path]=su0.data.signedUrl;}}}
+    await Promise.all(S.chats.map(async function(ch){var l=await sb.from('messages').select('id,user_id,body,attachment_name,attachment_path,created_at').eq('chat_id',ch.id).order('created_at',{ascending:false}).limit(2);if(!l.error){S.last[ch.id]=l.data[0]||null;S.recent=S.recent||{};S.recent[ch.id]=l.data.slice().reverse();var ap=l.data.filter(function(x){return x.attachment_path&&/\.(jpe?g|png|gif|webp)$/i.test(x.attachment_path)&&!S.urls[x.attachment_path];});await Promise.all(ap.map(async function(m){var su0=await sb.storage.from('chat-files').createSignedUrl(m.attachment_path,3600);if(!su0.error&&su0.data)S.urls[m.attachment_path]=su0.data.signedUrl;}));}}));
   }
   async function loadMsgs(){
     if(!S.chan)return;
@@ -1015,14 +1028,14 @@ window.APP_CONFIG={
     gclear();gSave();render();
   }
 
-  async function loadExtra(){
-    await loadMembers();
-    if(S.member.role==='manager'){var si=await sb.from('staff_invites').select('id,email,role,name').eq('team_id',S.team.id);S.staffInv=si.error?[]:si.data;}else S.staffInv=[];
-    await loadChats();await loadStats();await loadRefs();
-    var sl=await sb.from('saved_lineups').select('id,name,field_size,formation,slots').eq('team_id',S.team.id);S.saved=sl.error?[]:sl.data;
-    var fo=await sb.from('formations').select('field_size,label').eq('team_id',S.team.id);S.customForms={5:[],7:[],9:[],11:[]};if(!fo.error)fo.data.forEach(function(f){(S.customForms[f.field_size]=S.customForms[f.field_size]||[]).push(f.label);});
+  async function loadExtra(){await loadMembers();await loadLater();}
+  async function loadLater(){
+    await Promise.all([
+      (async function(){if(S.member.role==='manager'){var si=await sb.from('staff_invites').select('id,email,role,name').eq('team_id',S.team.id);S.staffInv=si.error?[]:si.data;}else S.staffInv=[];})(),
+      loadChats(),loadStats(),loadRefs(),
+      (async function(){var sl=await sb.from('saved_lineups').select('id,name,field_size,formation,slots').eq('team_id',S.team.id);S.saved=sl.error?[]:sl.data;})(),
+      (async function(){var fo=await sb.from('formations').select('field_size,label').eq('team_id',S.team.id);S.customForms={5:[],7:[],9:[],11:[]};if(!fo.error)fo.data.forEach(function(f){(S.customForms[f.field_size]=S.customForms[f.field_size]||[]).push(f.label);});})()]);
   }
-
 
   /* ---------- referees ---------- */
   async function loadRefs(){
