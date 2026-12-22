@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Team App</title>
 <link rel="manifest" href="manifest.json?v=2">
-<meta name="app-version" content="34">
+<meta name="app-version" content="35">
 <meta name="theme-color" content="#FFFFFF">
 <link rel="preconnect" href="https://qebkzrsadltkavkvnalk.supabase.co" crossorigin><link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <script>try{var __t=localStorage.getItem("tf-theme");if(__t==="dark"||__t==="light")document.documentElement.setAttribute("data-theme",__t);}catch(e){}</script>
@@ -277,6 +277,11 @@ nav{border-top:1px solid var(--hair)}
 .home .card.focus{margin-bottom:8px}
 .phimg{border-radius:50%;object-fit:cover;flex:none;background:var(--soft);display:block}
 
+/* notifications */
+nav button{position:relative}
+.bdg{position:absolute;top:2px;left:calc(50% + 6px);min-width:17px;height:17px;border-radius:9px;background:var(--accent);color:var(--accent-ink);font:700 10px/17px system-ui,sans-serif;text-align:center;padding:0 5px;font-style:normal}
+.udot{width:10px;height:10px;border-radius:50%;background:var(--accent);flex:none;margin-left:4px}
+.toast{text-align:left;cursor:pointer;background:var(--accent-soft);border:1px solid var(--hair);color:var(--ink);font:inherit;width:100%}
 /* rsvp select + soft buttons */
 .date b{order:1}.date em{order:2}
 .btn.sm{min-height:30px;padding:0 12px;font-size:13px;border-radius:9px}
@@ -308,7 +313,8 @@ window.APP_CONFIG={
 };
 (function(){
   'use strict';
-  var APP_VER=34;
+  var APP_VER=35;
+  var VAPID_PUB='BNzDYj-lglSqiv-0pAG-xDyFmouJnnWzG3LtJ3GDMgm1Q4sJtj1VOWOnlOZRPuqogPpdDoq0tb5N9d_IA0B4QpM';
   var sb=window.supabase.createClient(APP_CONFIG.url,APP_CONFIG.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   var S={user:null,member:null,team:null,players:[],guardians:[],events:[],rsvps:[],duties:[],dutyOpts:[],
     tab:'home',calView:'up',gameSeg:'live',refSub:'up',refs:[],rgames:[],rg:null,rpe:null,noRefCols:false,refView:'games',noRefs:false,members:[],staffInv:[],chats:[],last:{},chan:null,msgs:[],reacts:[],urls:{},reply:null,selMsg:null,draft:'',newGroup:false,chatDel:false,record:null,pstats:[],teamView:'roster',G:null,gameEv:null,saved:[],customForms:{5:[],7:[],9:[],11:[]},team_mode:'minutes',calView0:0,evId:null,evTab:'details',pick:null,ef:null,efDel:false,
@@ -612,12 +618,28 @@ window.APP_CONFIG={
   function chatErr(e){return /create_chat|schema cache|function/i.test(e.message||'')?new Error('Chats need a database update. In Supabase, run schema5.sql once, then try again.'):e;}
   function isDM(c){return c&&c.name==='@dm';}
   function cTitle(c){if(!isDM(c))return c.name;var o=(S.cmem||[]).filter(function(x){return x.chat_id===c.id&&x.user_id!==S.user.id;})[0];return o?memberName(o.user_id):'Direct chat';}
+  function tms(x){return x?new Date(x).getTime():0;}
+  function readMap(){try{return JSON.parse(localStorage.getItem('tf-read')||'{}');}catch(e){return {};}}
+  function readSet(id,ts){try{var m=readMap();if(!m[id]||tms(m[id])<tms(ts)){m[id]=ts;localStorage.setItem('tf-read',JSON.stringify(m));}}catch(e){}}
+  function baseline(){try{if(localStorage.getItem('tf-read-init'))return;S.chats.forEach(function(c){var l=S.last[c.id];if(l)readSet(c.id,l.created_at);});localStorage.setItem('tf-read-init','1');}catch(e){}}
+  function isUnread(c){var l=S.last&&S.last[c.id];if(!l||!S.user||l.user_id===S.user.id)return false;var r=readMap()[c.id];return !r||tms(l.created_at)>tms(r);}
+  function unreadN(){return (S.chats||[]).filter(isUnread).length;}
+  function setBadge(){try{var n=unreadN();if(navigator.setAppBadge){if(n)navigator.setAppBadge(n);else navigator.clearAppBadge();}}catch(e){}}
+  async function refreshChats(){
+    if(!S.user||!S.team)return;
+    var prev={},had=false;Object.keys(S.last||{}).forEach(function(k){had=true;prev[k]=S.last[k]&&S.last[k].id;});
+    await loadChats();
+    if(S.chats.some(function(c){var l=S.last[c.id];return l&&l.user_id&&!S.members.some(function(m){return m.user_id===l.user_id;});}))await loadMembers();
+    if(had){S.chats.forEach(function(c){var l=S.last[c.id];if(!l||l.user_id===S.user.id||prev[c.id]===l.id)return;if(S.tab==='chat'&&S.chan===c.id&&!document.hidden){readSet(c.id,l.created_at);return;}
+      S.toast={chat:c.id,text:memberName(l.user_id)+(isDM(c)?'':' · '+c.name)+': '+(l.body||'📎 Attachment')};clearTimeout(S.toastT);S.toastT=setTimeout(function(){S.toast=null;softRender();},6000);});}
+    setBadge();softRender();
+  }
   function chatList(){
     if(S.newGroup)return newGroupForm();
     return '<div class="row"><span class="muted small">Adults only. Pick a chat to open it.</span><button class="btn primary sm" style="flex:none;white-space:nowrap" data-act="gnew">+ New chat</button></div>'+
       '<div class="card" style="padding:4px 12px">'+(S.chats.map(function(c){
         var l=S.last[c.id];
-        return '<button class="crow" data-act="chan" data-id="'+c.id+'"><span class="num">'+esc((cTitle(c)||'?').charAt(0).toUpperCase())+'</span><span style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start"><b>'+esc(cTitle(c))+'</b><span class="muted small" style="max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+(l?esc(memberName(l.user_id))+': '+esc(l.body||(l.attachment_name?'📎 '+l.attachment_name:'')):'No messages yet')+'</span></span>'+(l?'<span class="muted small">'+hm(l.created_at)+'</span>':'')+'</button>';
+        return '<button class="crow" data-act="chan" data-id="'+c.id+'"><span class="num">'+esc((cTitle(c)||'?').charAt(0).toUpperCase())+'</span><span style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start"><b>'+esc(cTitle(c))+'</b><span class="muted small" style="max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+(l?esc(memberName(l.user_id))+': '+esc(l.body||(l.attachment_name?'📎 '+l.attachment_name:'')):'No messages yet')+'</span></span>'+(l?'<span class="muted small">'+hm(l.created_at)+'</span>':'')+(isUnread(c)?'<span class="udot" role="img" aria-label="Unread"></span>':'')+'</button>';
       }).join('')||'<span class="muted small">No chats yet.</span>')+'</div>'+note();
   }
   function newGroupForm(){
@@ -654,6 +676,7 @@ window.APP_CONFIG={
     if(!S.chan)return;
     var m=await sb.from('messages').select('id,chat_id,user_id,body,reply_to,attachment_path,attachment_name,created_at').eq('chat_id',S.chan).order('created_at',{ascending:true});if(m.error)throw m.error;
     S.msgs=m.data.slice(-200);
+    if(S.msgs.length&&S.tab==='chat'&&!document.hidden){var lm=S.msgs[S.msgs.length-1];readSet(S.chan,lm.created_at);}
     var ids=S.msgs.map(function(x){return x.id;});
     if(ids.length){var r=await sb.from('reactions').select('message_id,user_id,emoji').in('message_id',ids);S.reacts=r.error?[]:r.data;}else S.reacts=[];
     var paths=S.msgs.filter(function(x){return x.attachment_path&&/\.(jpe?g|png|gif|webp)$/i.test(x.attachment_path)&&!S.urls[x.attachment_path];}).map(function(x){return x.attachment_path;});
@@ -1032,7 +1055,7 @@ window.APP_CONFIG={
   async function loadLater(){
     await Promise.all([
       (async function(){if(S.member.role==='manager'){var si=await sb.from('staff_invites').select('id,email,role,name').eq('team_id',S.team.id);S.staffInv=si.error?[]:si.data;}else S.staffInv=[];})(),
-      loadChats(),loadStats(),loadRefs(),
+      loadChats().then(function(){baseline();setBadge();}),loadStats(),loadRefs(),
       (async function(){var sl=await sb.from('saved_lineups').select('id,name,field_size,formation,slots').eq('team_id',S.team.id);S.saved=sl.error?[]:sl.data;})(),
       (async function(){var fo=await sb.from('formations').select('field_size,label').eq('team_id',S.team.id);S.customForms={5:[],7:[],9:[],11:[]};if(!fo.error)fo.data.forEach(function(f){(S.customForms[f.field_size]=S.customForms[f.field_size]||[]).push(f.label);});})()]);
   }
@@ -1168,12 +1191,13 @@ window.APP_CONFIG={
     else if(S.tab==='game'){html=gameTab();ttl='Game day';}
     else if(S.tab==='refs'){html=refsView();ttl='Referees';}
     else{html=teamTab();ttl='Team';}
+    if(S.toast&&S.user&&S.tab!=='chat'){html='<button class="note toast" data-act="chat-open" data-id="'+S.toast.chat+'"><b>New message</b><br><span>'+esc(S.toast.text)+'</span></button>'+html;}
     if(S.update&&S.user){html='<div class="note" role="status" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>A new version is available.</span><button class="btn primary" data-act="reloadapp">Update</button></div>'+html;}
-    if(S.menu&&S.user){var tm0=themeGet();html='<div class="card" role="menu" style="gap:4px"><span class="muted small">Signed in as '+esc(S.user.email||'')+'</span><span class="muted small">App version '+APP_VER+' · Dec 20</span><button class="btn" role="menuitem" style="display:flex;justify-content:space-between;width:100%" data-act="themecycle"><span>Appearance</span><b>'+(tm0==='dark'?'🌙 Dark':tm0==='light'?'☀️ Light':'🌓 Automatic')+'</b></button></div>'+html;}
+    if(S.menu&&S.user){var tm0=themeGet();html='<div class="card" role="menu" style="gap:4px"><span class="muted small">Signed in as '+esc(S.user.email||'')+'</span><span class="muted small">App version '+APP_VER+' · Dec 20</span><button class="btn" role="menuitem" style="display:flex;justify-content:space-between;width:100%" data-act="themecycle"><span>Appearance</span><b>'+(tm0==='dark'?'🌙 Dark':tm0==='light'?'☀️ Light':'🌓 Automatic')+'</b></button>'+pushRow()+'</div>'+html;}
     $('title').textContent=ttl;main.innerHTML=html;
     var showNav=v==='main'&&S.edit===null&&!S.ef;
     nav.style.display=showNav?'flex':'none';
-    nav.innerHTML=TABS.map(function(t){return '<button data-act="tab" data-id="'+t[0]+'"'+(S.tab===t[0]?' aria-current="page"':'')+' aria-label="'+t[1]+'"><svg viewBox="0 0 24 24" aria-hidden="true">'+ICON[t[0]]+'</svg><span>'+t[1]+'</span></button>';}).join('');
+    nav.innerHTML=TABS.map(function(t){return '<button data-act="tab" data-id="'+t[0]+'"'+(S.tab===t[0]?' aria-current="page"':'')+' aria-label="'+t[1]+'"><svg viewBox="0 0 24 24" aria-hidden="true">'+ICON[t[0]]+'</svg><span>'+t[1]+'</span>'+(t[0]==='chat'&&unreadN()?'<i class="bdg">'+unreadN()+'</i>':'')+'</button>';}).join('');
     var dr=$('draft');if(dr){grow(dr);if(keep){dr.focus();try{dr.setSelectionRange(keep.s,keep.s);}catch(e){}}}
   }
   function grow(t){t.style.height='auto';t.style.height=Math.min(132,t.scrollHeight+2)+'px';}
@@ -1233,6 +1257,7 @@ window.APP_CONFIG={
     if(a==='reloadapp'){location.reload();return;}
     if(a==='menu'){S.menu=!S.menu;return render();}
     if(a==='themecycle'){$('theme').click();return;}
+    if(a==='pushtoggle'){try{if(S.pushOn)await pushDisable();else await pushEnable();S.err='';}catch(e){fail(e);}render();return;}
     S.menu=false;
     try{
       if(GAME_ACTS.indexOf(a)>=0){await gameAct(a,id);}
@@ -1456,8 +1481,31 @@ window.APP_CONFIG={
       if(m&&parseInt(m[1],10)>APP_VER&&!S.update){S.update=true;render();}
     }catch(e){}
   }
-  document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')checkUpdate();});
+  document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'){checkUpdate();refreshChats().catch(function(){});}});
   setTimeout(checkUpdate,3000);
+  /* ---------- notifications ---------- */
+  function pushOK(){return !!(VAPID_PUB&&'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window&&/^https?:$/.test(location.protocol));}
+  function pushRow(){
+    if(!VAPID_PUB)return '';
+    if(!pushOK())return '<span class="muted small">Notifications: add the app to your Home Screen (Share › Add to Home Screen) to turn them on.</span>';
+    return '<button class="btn" role="menuitem" style="display:flex;justify-content:space-between;width:100%" data-act="pushtoggle"><span>Notifications</span><b>'+(S.pushOn?'🔔 On':'🔕 Off')+'</b></button>'+(S.pushOn?'<span class="muted small">You get an alert when someone writes in your chats.</span>':'');
+  }
+  function b64u(t){var p='='.repeat((4-t.length%4)%4),b=(t+p).replace(/-/g,'+').replace(/_/g,'/'),r=atob(b),o=new Uint8Array(r.length);for(var i=0;i<r.length;i++)o[i]=r.charCodeAt(i);return o;}
+  async function pushInit(){try{if(!pushOK())return;var reg=await navigator.serviceWorker.getRegistration();var sub=reg&&await reg.pushManager.getSubscription();S.pushOn=!!sub&&Notification.permission==='granted';}catch(e){}}
+  async function pushEnable(){
+    var perm=await Notification.requestPermission();
+    if(perm!=='granted')throw new Error('Notifications are blocked. Turn them on in iPhone Settings › Notifications › this app.');
+    var reg=await navigator.serviceWorker.register('sw.js');await navigator.serviceWorker.ready;
+    var sub=await reg.pushManager.getSubscription();if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID_PUB)});
+    var j=sub.toJSON(),r=await sb.from('push_subscriptions').upsert({user_id:S.user.id,endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth},{onConflict:'endpoint'});
+    if(r.error){try{await sub.unsubscribe();}catch(e){}throw new Error(r.error.message&&/push_subscriptions/.test(r.error.message)?'One setup step is missing: run schema9.sql in Supabase.':r.error.message);}
+    S.pushOn=true;
+  }
+  async function pushDisable(){
+    var reg=await navigator.serviceWorker.getRegistration(),sub=reg&&await reg.pushManager.getSubscription();
+    if(sub){await sb.from('push_subscriptions').delete().eq('endpoint',sub.endpoint);await sub.unsubscribe();}
+    S.pushOn=false;
+  }
   /* ---------- start ---------- */
   async function start(){
     var s=await sb.auth.getSession();
@@ -1473,7 +1521,7 @@ window.APP_CONFIG={
     if(ev==='SIGNED_IN'&&session&&(!S.user||S.user.id!==session.user.id)){S.user=session.user;start();}
     if(ev==='SIGNED_OUT'){S.user=null;S.view='login';render();}
   });
-  var tickN=0;
+  var tickN=0,pollN=0;
   setInterval(function(){
     if(!S.user||S.view!=='main')return;
     if(S.tab==='game'&&staff()&&S.G&&S.G.running&&!S.G.finished){
@@ -1489,15 +1537,16 @@ window.APP_CONFIG={
     try{
       if(S.tab==='chat'){
         if(S.chan){var n=S.msgs.length,last=S.msgs.length?S.msgs[S.msgs.length-1].id:null;await loadMsgs();var l2=S.msgs.length?S.msgs[S.msgs.length-1].id:null;if(S.msgs.length!==n||l2!==last)render();}
-        else{await loadChats();if(!S.newGroup)render();}
+        else{if(!S.newGroup)await refreshChats();else await loadChats();}
       }else if(S.tab==='home'){
         var sig0=JSON.stringify(Object.keys(S.last||{}).map(function(k){return S.last[k]&&S.last[k].id;}));
-        await loadChats();var sig1=JSON.stringify(Object.keys(S.last||{}).map(function(k){return S.last[k]&&S.last[k].id;}));
-        if(sig0!==sig1&&!document.activeElement.matches('input,textarea,select'))render();
-      }else if(S.tab==='game'&&!staff()){await loadEvents();render();}
+        await refreshChats();
+      }else if(S.tab==='game'&&!staff()){await loadEvents();render();await refreshChats();
+      }else{pollN++;if(pollN%3===0)await refreshChats();}
     }catch(e){}
   },8000);
-  try{if(sb.channel)sb.channel('msgs').on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},function(){if(S.tab==='chat'&&S.user){(S.chan?loadMsgs():loadChats()).then(render).catch(function(){});}}).subscribe();}catch(e){}
+  try{if(sb.channel)sb.channel('msgs').on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},function(){if(!S.user)return;if(S.tab==='chat'&&S.user&&S.chan){loadMsgs().then(render).catch(function(){});}refreshChats().catch(function(){});}).subscribe();}catch(e){}
+  pushInit();
   start();
 })();
 
