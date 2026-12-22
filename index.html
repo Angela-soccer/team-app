@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Team App</title>
 <link rel="manifest" href="manifest.json?v=2">
-<meta name="app-version" content="32">
+<meta name="app-version" content="33">
 <meta name="theme-color" content="#FFFFFF">
 <script>try{var __t=localStorage.getItem("tf-theme");if(__t==="dark"||__t==="light")document.documentElement.setAttribute("data-theme",__t);}catch(e){}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -307,10 +307,10 @@ window.APP_CONFIG={
 };
 (function(){
   'use strict';
-  var APP_VER=32;
+  var APP_VER=33;
   var sb=window.supabase.createClient(APP_CONFIG.url,APP_CONFIG.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   var S={user:null,member:null,team:null,players:[],guardians:[],events:[],rsvps:[],duties:[],dutyOpts:[],
-    tab:'home',calView:'up',refs:[],rgames:[],rg:null,rpe:null,noRefCols:false,refView:'games',noRefs:false,members:[],staffInv:[],chats:[],last:{},chan:null,msgs:[],reacts:[],urls:{},reply:null,selMsg:null,draft:'',newGroup:false,chatDel:false,record:null,pstats:[],teamView:'roster',G:null,gameEv:null,saved:[],customForms:{5:[],7:[],9:[],11:[]},team_mode:'minutes',calView0:0,evId:null,evTab:'details',pick:null,ef:null,efDel:false,
+    tab:'home',calView:'up',gameSeg:'live',refSub:'up',refs:[],rgames:[],rg:null,rpe:null,noRefCols:false,refView:'games',noRefs:false,members:[],staffInv:[],chats:[],last:{},chan:null,msgs:[],reacts:[],urls:{},reply:null,selMsg:null,draft:'',newGroup:false,chatDel:false,record:null,pstats:[],teamView:'roster',G:null,gameEv:null,saved:[],customForms:{5:[],7:[],9:[],11:[]},team_mode:'minutes',calView0:0,evId:null,evTab:'details',pick:null,ef:null,efDel:false,
     edit:null,ed:null,msg:'',err:'',busy:false,view:'loading',codeStep:false,sentTo:''};
   var RELS=['Mother','Father','Guardian'];
   var EMAILRE=/^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -847,10 +847,16 @@ window.APP_CONFIG={
     if(onCount()>0)h+='<div class="compose"><input id="lu-name" type="text" aria-label="Lineup name" placeholder="Name this lineup"><button class="btn primary sm" data-act="lsave">Save lineup</button></div>';
     return h+'</div>';
   }
+  function gameTab(){
+    var nf=S.events.filter(function(e){return e.type==='Game'&&e.status==='finished';}).length,d=S.gameSeg==='done';
+    var seg='<div class="seg" role="tablist"><button role="tab" aria-selected="'+(!d)+'" data-act="gseg" data-id="live">Game</button><button role="tab" aria-selected="'+d+'" data-act="gseg" data-id="done">Finished ('+nf+')</button></div>';
+    if(d)return seg+(finishedList()||'<div class="note">No finished games yet. Games you finish will be listed here.</div>');
+    return seg+gameView();
+  }
   function gameView(){
     if(!staff())return parentGame();
     var G=ensureG(),ev=gameEv();
-    if(!G)return '<div class="note">No game to run yet. Add a Game event in Calendar first.</div>'+finishedList();
+    if(!G)return '<div class="note">No game to run yet. Add a Game event in Calendar first.</div>';
     flush();
     var onN=onCount(),sel=GS.sel!==null&&!G.finished?player(GS.sel):null,selB=GS.selBench!==null?player(GS.selBench):null;
     var max=Math.max.apply(null,[1].concat(S.players.map(gpt)));
@@ -900,9 +906,10 @@ window.APP_CONFIG={
       '<span class="eyebrow">Bench ('+bench.length+')</span><div id="benchlist" style="display:flex;flex-direction:column;gap:8px">'+(bench.length?bench.map(function(p,i){return row(p,i,false);}).join(''):'<span class="muted small">Everyone is on the field.</span>')+'</div>'+
       (gstarted()?'<span class="eyebrow">'+(qmode()?'Quarters':'Minutes')+' on the field ('+onP.length+')</span><div style="display:flex;flex-direction:column;gap:8px">'+onP.map(function(p,i){return row(p,i,true);}).join('')+'</div>':'')+
       (G.finished?'':savedCard())+
-      '<span class="eyebrow">Game log</span><div style="display:flex;flex-direction:column;gap:6px">'+(G.log.length?G.log.map(function(l){return '<div class="log"><small>'+(qmode()?'Q'+(l.q||1):(l.min+"'"))+'</small><span class="chip '+(L[l.type]||L.sub)[1]+'">'+(L[l.type]||L.sub)[0]+'</span><span>'+esc(l.text)+'</span></div>';}).join(''):'<span class="muted small">No events yet.</span>')+'</div>'+finishedList();
+      '<span class="eyebrow">Game log</span><div style="display:flex;flex-direction:column;gap:6px">'+(G.log.length?G.log.map(function(l){return '<div class="log"><small>'+(qmode()?'Q'+(l.q||1):(l.min+"'"))+'</small><span class="chip '+(L[l.type]||L.sub)[1]+'">'+(L[l.type]||L.sub)[0]+'</span><span>'+esc(l.text)+'</span></div>';}).join(''):'<span class="muted small">No events yet.</span>')+'</div>';
   }
-  function finishedList(){
+  function finishedList(live){
+    if(live&&S.gameSeg==='done')return '';
     var fin=S.events.filter(function(e){return e.type==='Game'&&e.status==='finished';}).reverse();
     if(!fin.length)return '';
     return '<span class="eyebrow">Finished games</span>'+fin.map(function(e){return '<div class="card"><div class="row"><b>'+esc(title(e))+'</b><span class="chip '+(e.score_us>e.score_them?'c-ok':e.score_us<e.score_them?'c-red':'c-no')+'">'+(e.score_us>e.score_them?'W ':e.score_us<e.score_them?'L ':'D ')+e.score_us+' – '+e.score_them+'</span></div><span class="muted small">'+hm(e.starts_at)+(locText(e)?' · '+esc(locText(e)):'')+'</span></div>';}).join('');
@@ -912,7 +919,7 @@ window.APP_CONFIG={
     if(live){var g=live.live,us=g.log.filter(function(l){return l.type==='goal';}).length;
       h+='<div class="clock"><small style="font-weight:600;opacity:.8">Game in progress</small><div class="t">Us '+us+' – '+g.opp+' '+esc(live.opponent||'Opponent')+'</div><small>'+(g.tmode==='qtr'?'Quarter '+g.qtr:'Minute '+(Math.floor(g.sec/60)+1))+'</small></div>';}
     else h+='<div class="note">No game in progress. The coaching staff runs the lineup and the score on game day.</div>';
-    return h+finishedList();
+    return h;
   }
   async function finishGame(){
     var G=S.G;flush();G.running=false;G.finished=true;gclear();clearTimeout(saveTimer);
@@ -1085,9 +1092,10 @@ window.APP_CONFIG={
     }
     var mineUp=up.filter(function(g){return S.refs.some(function(r){return r.game_id===g.id&&r.user_id===S.user.id;});});
     var mineCard=mineUp.length?'<div class="card focus"><b>Your games to referee</b>'+mineUp.map(function(g){var r=S.refs.filter(function(x){return x.game_id===g.id&&x.user_id===S.user.id;})[0],d=new Date(g.starts_at);return '<div class="row" style="padding:4px 0"><span>'+esc(g.title||'Game')+' · '+MON[d.getMonth()]+' '+d.getDate()+', '+tm(d)+'</span><span class="chip c-ok">'+r.position+'</span></div>';}).join('')+'</div>':'';
-    return seg+mineCard+'<div class="row"><span class="muted small">'+(staff()?'Add the games that need referees. Parents sign up for a spot.':'Sign up for a spot. 1 CR (center) + 2 AR (assistants) per game.')+'</span>'+(staff()?'<button class="btn primary sm" style="flex:none;white-space:nowrap" data-act="rgnew">Add game</button>':'')+'</div>'+
-      (up.length?up.map(refGame).join(''):'<div class="note">No games to referee yet.'+(staff()?' Tap Add game as soon as you know one.':'')+'</div>')+
-      (hi.length?'<div class="muted small" style="padding:10px 0 2px"><b>Past games</b></div>'+hi.map(refGame).join(''):'')+note();
+    var isUp=S.refSub!=='past',sub='<div class="seg" role="tablist"><button role="tab" aria-selected="'+isUp+'" data-act="rsub" data-id="up">Upcoming ('+up.length+')</button><button role="tab" aria-selected="'+(!isUp)+'" data-act="rsub" data-id="past">Past ('+hi.length+')</button></div>';
+    if(!isUp)return seg+sub+'<div class="muted small" style="padding:4px 0">'+(staff()?'Past games. You can still fix who refereed.':'Past games and who refereed.')+'</div>'+(hi.length?hi.map(refGame).join(''):'<div class="note">No past games yet.</div>')+note();
+    return seg+sub+mineCard+'<div class="row"><span class="muted small">'+(staff()?'Add the games that need referees. Parents sign up for a spot.':'Sign up for a spot. 1 CR (center) + 2 AR (assistants) per game.')+'</span>'+(staff()?'<button class="btn primary sm" style="flex:none;white-space:nowrap" data-act="rgnew">Add game</button>':'')+'</div>'+
+      (up.length?up.map(refGame).join(''):'<div class="note">No games to referee yet.'+(staff()?' Tap Add game as soon as you know one.':'')+'</div>')+note();
   }
   function rgRead(){if(!S.rg)return;S.rg.title=val('rg-title');S.rg.date=val('rg-date');S.rg.time=val('rg-time');S.rg.loc=val('rg-loc');S.rg.notes=val('rg-notes');}
   async function rgAct(a,id){
@@ -1144,7 +1152,7 @@ window.APP_CONFIG={
     else if(S.tab==='home'){html=homeView();ttl='Home';}
     else if(S.tab==='cal'){html=S.evId?eventDetail():calView();ttl=S.evId?'Event':'Calendar';}
     else if(S.tab==='chat'){html=S.chan?chatOpen():chatList();ttl='Chat';}
-    else if(S.tab==='game'){html=gameView();ttl='Game day';}
+    else if(S.tab==='game'){html=gameTab();ttl='Game day';}
     else if(S.tab==='refs'){html=refsView();ttl='Referees';}
     else{html=teamTab();ttl='Team';}
     if(S.update&&S.user){html='<div class="note" role="status" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>A new version is available.</span><button class="btn primary" data-act="reloadapp">Update</button></div>'+html;}
@@ -1303,6 +1311,8 @@ window.APP_CONFIG={
         S.busy=true;render();
         var c=await sb.rpc('create_team',{team_name:S.team_name,team_season:S.season,my_name:S.my_name});
         S.busy=false;if(c.error)throw c.error;await loadAll();
+      }else if(a==='gseg'){S.gameSeg=id;window.scrollTo(0,0);
+      }else if(a==='rsub'){S.refSub=id;
       }else if(a==='rv'){S.refView=id;
       }else if(a.indexOf('rg')===0||a.indexOf('rf')===0){await rgAct(a,id);
       }else if(a==='tab'){S.tab=id;S.evId=null;S.pick=null;S.chan=null;S.newGroup=false;S.selMsg=null;if(id==='game'||id==='home')await loadEvents();if(id==='refs'){await loadMembers();await loadRefs();}if(id==='chat')await loadChats();window.scrollTo(0,0);
