@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Team App</title>
 <link rel="manifest" href="manifest.json?v=2">
-<meta name="app-version" content="31">
+<meta name="app-version" content="32">
 <meta name="theme-color" content="#FFFFFF">
 <script>try{var __t=localStorage.getItem("tf-theme");if(__t==="dark"||__t==="light")document.documentElement.setAttribute("data-theme",__t);}catch(e){}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -20,7 +20,7 @@
   --warn-soft:#FFF3D6; --warn-ink:#6B4200; --warn-line:#C28A00;
   --info-soft:#E1ECFA; --info-ink:#14385F; --red-soft:#FBE3E0; --red-ink:#7A1A10;
   --neutral-soft:#F0F0F0; --yellow:#F2C230; --yellow-ink:#111111; --red:#B3261E; --info:#14385F;
-  --field:#777777; --pitch:#444444; --soft:#EFEFEF; --clk-bg:#111111; --clk-fg:#F5F5F5;
+  --field:#6E7F75; --pitch:#2F7D4F; --soft:#EFEFEF; --clk-bg:#111111; --clk-fg:#F5F5F5;
   --font:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
 }
 @media (prefers-color-scheme: dark){
@@ -29,7 +29,7 @@
     --accent:#9B7BD1; --accent-fg:#EDEDED; --accent-ink:#120B1E; --accent-soft:#2A2A2B; --accent-soft-ink:#EDEDED;
     --warn-soft:#3A2E0F; --warn-ink:#F2D38A; --warn-line:#D9A520;
     --info-soft:#1B2D44; --info-ink:#B8D3F2; --red-soft:#3F1D1A; --red-ink:#F5B8B1;
-    --neutral-soft:#262627; --info:#3C6FB0; --field:#888888; --pitch:#444444; --soft:#2A2A2B; --clk-bg:#262627; --clk-fg:#EDEDED;
+    --neutral-soft:#262627; --info:#3C6FB0; --field:#7C8F84; --pitch:#1E5A38; --soft:#2A2A2B; --clk-bg:#262627; --clk-fg:#EDEDED;
     color-scheme:dark;
   }
 }
@@ -38,7 +38,7 @@
   --accent:#9B7BD1; --accent-fg:#EDEDED; --accent-ink:#120B1E; --accent-soft:#2A2A2B; --accent-soft-ink:#EDEDED;
   --warn-soft:#3A2E0F; --warn-ink:#F2D38A; --warn-line:#D9A520;
   --info-soft:#1B2D44; --info-ink:#B8D3F2; --red-soft:#3F1D1A; --red-ink:#F5B8B1;
-  --neutral-soft:#262627; --info:#3C6FB0; --field:#888888; --pitch:#444444; --soft:#2A2A2B; --clk-bg:#262627; --clk-fg:#EDEDED;
+  --neutral-soft:#262627; --info:#3C6FB0; --field:#7C8F84; --pitch:#1E5A38; --soft:#2A2A2B; --clk-bg:#262627; --clk-fg:#EDEDED;
   color-scheme:dark;
 }
 *{box-sizing:border-box}
@@ -75,7 +75,7 @@ main{flex:1;min-width:0;padding:10px;display:flex;flex-direction:column;gap:8px}
 .c-red{background:var(--red-soft);color:var(--red-ink)}
 .btn{min-height:34px;padding:0 12px;border-radius:10px;border:none;background:var(--soft);color:var(--ink);font-weight:600;font-size:14px}
 .btn.on{background:var(--accent);color:var(--accent-ink)}
-.btn.on-dark{background:var(--ink);color:var(--bg)}
+.btn.on-dark{background:color-mix(in srgb,var(--accent) 16%,var(--surface));color:var(--accent-soft-ink);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 30%,transparent)}
 .btn.primary{background:var(--accent);color:var(--accent-ink);min-height:38px}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 .btn.link{border:none;background:none;color:var(--accent-fg);padding:0 4px}
@@ -109,10 +109,10 @@ main{flex:1;min-width:0;padding:10px;display:flex;flex-direction:column;gap:8px}
 .srow>:nth-child(n+3){text-align:right}
 .srow.h{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;padding:0 10px}
 .srow.b{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:6px 10px;font-size:14px}
-.clock{background:var(--clk-bg);color:var(--clk-fg);border-radius:12px;padding:8px 12px;display:flex;flex-direction:column;gap:6px}
+.clock{background:color-mix(in srgb,var(--accent) 5%,var(--surface));color:var(--ink);border:1px solid var(--hair);border-radius:12px;padding:8px 12px;display:flex;flex-direction:column;gap:6px}
 .clock .t{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
-.clock .btn{border-color:var(--clk-fg);background:var(--clk-fg);color:var(--clk-bg)}
-.clock .btn.ghost{background:transparent;color:var(--clk-fg);box-shadow:inset 0 0 0 1px rgba(255,255,255,.4)}
+.clock .btn{border-color:var(--accent);background:var(--accent);color:var(--accent-ink)}
+.clock .btn.ghost{background:transparent;color:var(--ink);border-color:transparent;box-shadow:inset 0 0 0 1px var(--line)}
 .clock hr{border:none;border-top:1px solid rgba(255,255,255,.25);margin:0;width:100%}
 .gp{display:flex;align-items:center;gap:10px;width:100%;min-height:42px;padding:4px 10px;text-align:left;border-radius:12px;border:1px solid var(--line);background:var(--surface)}
 .gp.sel{background:var(--warn-soft);border-color:var(--warn-line)}
@@ -277,6 +277,7 @@ nav{border-top:1px solid var(--hair)}
 .phimg{border-radius:50%;object-fit:cover;flex:none;background:var(--soft);display:block}
 
 /* rsvp select + soft buttons */
+.date b{order:1}.date em{order:2}
 .btn.sm{min-height:30px;padding:0 12px;font-size:13px;border-radius:9px}
 .topr{position:absolute;top:12px;right:14px;display:flex;gap:4px}
 .rsv .btn{background:transparent;border:1px solid var(--hair)}
@@ -306,7 +307,7 @@ window.APP_CONFIG={
 };
 (function(){
   'use strict';
-  var APP_VER=31;
+  var APP_VER=32;
   var sb=window.supabase.createClient(APP_CONFIG.url,APP_CONFIG.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   var S={user:null,member:null,team:null,players:[],guardians:[],events:[],rsvps:[],duties:[],dutyOpts:[],
     tab:'home',calView:'up',refs:[],rgames:[],rg:null,rpe:null,noRefCols:false,refView:'games',noRefs:false,members:[],staffInv:[],chats:[],last:{},chan:null,msgs:[],reacts:[],urls:{},reply:null,selMsg:null,draft:'',newGroup:false,chatDel:false,record:null,pstats:[],teamView:'roster',G:null,gameEv:null,saved:[],customForms:{5:[],7:[],9:[],11:[]},team_mode:'minutes',calView0:0,evId:null,evTab:'details',pick:null,ef:null,efDel:false,
@@ -549,7 +550,7 @@ window.APP_CONFIG={
       var can=st||mine(p.id);
       return '<'+(can?'button':'div')+' class="plr" style="width:100%;text-align:left"'+(can?' data-act="edit" data-id="'+p.id+'"':'')+'>'+avatar(p.photo,p.number,40)+'<span class="nm">'+(p.photo&&p.number!=null?'<span class="muted" style="font-weight:700">#'+esc(p.number)+'</span> ':'')+esc(p.name)+(st&&p.position?' <span class="muted small" style="font-weight:500">'+esc(p.position)+'</span>':'')+'</span>'+chip(p)+(can?'<span class="muted" aria-hidden="true">›</span>':'')+'</'+(can?'button':'div')+'>';
     }).join('');
-    return '<div class="row"><span class="muted small">'+S.players.length+' players. '+(st?'Tap a player to edit.':'You can edit your own child.')+'</span>'+(st?'<button class="btn primary" style="flex:none;white-space:nowrap" data-act="edit" data-id="new">Add player</button>':'')+'</div>'+
+    return '<div class="row"><span class="muted small">'+S.players.length+' players. '+(st?'Tap a player to edit.':'You can edit your own child.')+'</span>'+(st?'<button class="btn primary sm" style="flex:none;white-space:nowrap" data-act="edit" data-id="new">Add player</button>':'')+'</div>'+
       (rows||'<div class="note">No players yet.'+(st?' Tap Add player to start the roster.':'')+'</div>')+
       (st?'<button class="btn" data-act="invall">Send invitations to all pending parents</button>':'')+note()+
       '<span class="muted" style="font-size:12px">Contact details are visible to the coaching staff only.</span>';
@@ -600,7 +601,7 @@ window.APP_CONFIG={
   function cTitle(c){if(!isDM(c))return c.name;var o=(S.cmem||[]).filter(function(x){return x.chat_id===c.id&&x.user_id!==S.user.id;})[0];return o?memberName(o.user_id):'Direct chat';}
   function chatList(){
     if(S.newGroup)return newGroupForm();
-    return '<div class="row"><span class="muted small">Adults only. Pick a chat to open it.</span><button class="btn primary" style="flex:none;white-space:nowrap" data-act="gnew">+ New chat</button></div>'+
+    return '<div class="row"><span class="muted small">Adults only. Pick a chat to open it.</span><button class="btn primary sm" style="flex:none;white-space:nowrap" data-act="gnew">+ New chat</button></div>'+
       '<div class="card" style="padding:4px 12px">'+(S.chats.map(function(c){
         var l=S.last[c.id];
         return '<button class="crow" data-act="chan" data-id="'+c.id+'"><span class="num">'+esc((cTitle(c)||'?').charAt(0).toUpperCase())+'</span><span style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start"><b>'+esc(cTitle(c))+'</b><span class="muted small" style="max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+(l?esc(memberName(l.user_id))+': '+esc(l.body||(l.attachment_name?'📎 '+l.attachment_name:'')):'No messages yet')+'</span></span>'+(l?'<span class="muted small">'+hm(l.created_at)+'</span>':'')+'</button>';
@@ -843,7 +844,7 @@ window.APP_CONFIG={
     var h='<div class="card" style="gap:10px"><span class="eyebrow">Saved lineups</span>';
     if(!S.saved.length)h+='<span class="muted small">No saved lineups yet.</span>';
     S.saved.forEach(function(l){h+='<div class="row"><div style="min-width:0"><b>'+esc(l.name)+'</b><div class="muted small">'+l.field_size+' v '+l.field_size+' · '+esc(l.formation)+'</div></div><div class="wrap" style="flex:none">'+(gstarted()?'':'<button class="btn" data-act="lload" data-id="'+l.id+'">Load</button>')+'<button class="btn" data-act="ldel" data-id="'+l.id+'" aria-label="Delete '+esc(l.name)+'">Delete</button></div></div>';});
-    if(onCount()>0)h+='<div class="compose"><input id="lu-name" type="text" aria-label="Lineup name" placeholder="Name this lineup"><button class="btn primary" data-act="lsave">Save lineup</button></div>';
+    if(onCount()>0)h+='<div class="compose"><input id="lu-name" type="text" aria-label="Lineup name" placeholder="Name this lineup"><button class="btn primary sm" data-act="lsave">Save lineup</button></div>';
     return h+'</div>';
   }
   function gameView(){
