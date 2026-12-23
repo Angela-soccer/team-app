@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Team App</title>
 <link rel="manifest" href="manifest.json?v=2">
-<meta name="app-version" content="36">
+<meta name="app-version" content="37">
 <meta name="theme-color" content="#FFFFFF">
 <link rel="preconnect" href="https://qebkzrsadltkavkvnalk.supabase.co" crossorigin><link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <script>try{var __t=localStorage.getItem("tf-theme");if(__t==="dark"||__t==="light")document.documentElement.setAttribute("data-theme",__t);}catch(e){}</script>
@@ -313,7 +313,7 @@ window.APP_CONFIG={
 };
 (function(){
   'use strict';
-  var APP_VER=36;
+  var APP_VER=37;
   var VAPID_PUB='BNzDYj-lglSqiv-0pAG-xDyFmouJnnWzG3LtJ3GDMgm1Q4sJtj1VOWOnlOZRPuqogPpdDoq0tb5N9d_IA0B4QpM';
   var sb=window.supabase.createClient(APP_CONFIG.url,APP_CONFIG.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   var S={user:null,member:null,team:null,players:[],guardians:[],events:[],rsvps:[],duties:[],dutyOpts:[],
@@ -672,7 +672,7 @@ window.APP_CONFIG={
       var att='';
       if(m.attachment_path){var u=S.urls[m.attachment_path];att=/\.(jpe?g|png|gif|webp)$/i.test(m.attachment_path)&&u?'<img src="'+esc(u)+'" alt="Photo" style="max-width:220px;border-radius:10px;display:block">':'<button class="btn" data-act="open" data-id="'+esc(m.attachment_path)+'">📎 '+esc(m.attachment_name||'File')+'</button>';}
       return '<div class="msg'+(me?' me':'')+(sel?' sel':'')+'"><small>'+esc(me?'You':memberName(m.user_id))+' · '+hm(m.created_at)+'</small><div class="bub" data-act="msel" data-id="'+m.id+'"><span>'+(rep?'<em class="muted small" style="display:block;border-left:3px solid var(--line);padding-left:6px;margin-bottom:4px">'+esc(memberName(rep.user_id))+': '+esc((rep.body||rep.attachment_name||'').slice(0,80))+rchips+'</em>':'')+(m.body?linkify(m.body):'')+att+'</span>'+
-        (Object.keys(re).length?'<span class="wrap" style="gap:4px">'+Object.keys(re).map(function(e){return '<span class="chip c-no" style="padding:2px 8px">'+e+' '+re[e].length+'</span>';}).join('')+'</span>':'')+'</div>'+
+        (Object.keys(re).length?'<span class="wrap" style="gap:4px">'+Object.keys(re).map(function(e){var nm=re[e].map(function(u){return u===S.user.id?'You':String(memberName(u)||'Member').split(' ')[0];});if(nm.length>4)nm=nm.slice(0,4).concat(['+'+(re[e].length-4)]);return '<span class="chip c-no" style="padding:2px 8px">'+e+' '+esc(nm.join(', '))+'</span>';}).join('')+'</span>':'')+'</div>'+
         (sel?'<div class="wrap msgbar"><button class="btn" data-act="mreply" data-id="'+m.id+'">Reply</button>'+REACT.map(function(e,i){return '<button class="btn" data-act="mre" data-id="'+m.id+'" data-k="'+i+'" aria-label="React '+e+'">'+e+'</button>';}).join('')+((me||staff())?'<button class="btn" style="color:var(--red-ink)" data-act="mdel" data-id="'+m.id+'">Remove</button>':'')+'</div>':'')+'</div>';
     }).join('');
     var repl=S.reply?'<div class="note" style="display:flex;justify-content:space-between;gap:8px"><span>Replying to '+esc(S.reply.w)+': '+esc(S.reply.t)+replyReacts()+'</span><button class="btn link" data-act="mrcancel">✕</button></div>':'';
@@ -692,6 +692,7 @@ window.APP_CONFIG={
     if(S.msgs.length&&S.tab==='chat'&&!document.hidden){var lm=S.msgs[S.msgs.length-1];readSet(S.chan,lm.created_at);}
     var ids=S.msgs.map(function(x){return x.id;});
     if(ids.length){var r=await sb.from('reactions').select('message_id,user_id,emoji').in('message_id',ids);S.reacts=r.error?[]:r.data;}else S.reacts=[];
+    if(S.reacts.concat(S.msgs).some(function(r){return r.user_id&&!S.members.some(function(m){return m.user_id===r.user_id;});}))await loadMembers();
     var paths=S.msgs.filter(function(x){return x.attachment_path&&/\.(jpe?g|png|gif|webp)$/i.test(x.attachment_path)&&!S.urls[x.attachment_path];}).map(function(x){return x.attachment_path;});
     for(var i=0;i<paths.length;i++){var u=await sb.storage.from('chat-files').createSignedUrl(paths[i],3600);if(!u.error&&u.data)S.urls[paths[i]]=u.data.signedUrl;}
   }
