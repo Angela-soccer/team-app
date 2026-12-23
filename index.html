@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Team App</title>
 <link rel="manifest" href="manifest.json?v=2">
-<meta name="app-version" content="38">
+<meta name="app-version" content="39">
 <meta name="theme-color" content="#FFFFFF">
 <link rel="preconnect" href="https://qebkzrsadltkavkvnalk.supabase.co" crossorigin><link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <script>try{var __t=localStorage.getItem("tf-theme");if(__t==="dark"||__t==="light")document.documentElement.setAttribute("data-theme",__t);}catch(e){}</script>
@@ -316,7 +316,7 @@ window.APP_CONFIG={
 };
 (function(){
   'use strict';
-  var APP_VER=38;
+  var APP_VER=39;
   var VAPID_PUB='BNzDYj-lglSqiv-0pAG-xDyFmouJnnWzG3LtJ3GDMgm1Q4sJtj1VOWOnlOZRPuqogPpdDoq0tb5N9d_IA0B4QpM';
   var sb=window.supabase.createClient(APP_CONFIG.url,APP_CONFIG.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   var S={user:null,member:null,team:null,players:[],guardians:[],events:[],rsvps:[],duties:[],dutyOpts:[],
@@ -677,10 +677,10 @@ window.APP_CONFIG={
       return '<div class="msg'+(me?' me':'')+(sel?' sel':'')+'"><small>'+esc(me?'You':memberName(m.user_id))+' · '+hm(m.created_at)+'</small><div class="bub" data-act="msel" data-id="'+m.id+'"><span>'+(rep?'<em class="muted small" style="display:block;border-left:3px solid var(--line);padding-left:6px;margin-bottom:4px">'+esc(memberName(rep.user_id))+': '+esc((rep.body||rep.attachment_name||'').slice(0,80))+rchips+'</em>':'')+(m.body?linkify(m.body):'')+att+'</span>'+
         (Object.keys(re).length?'<span class="wrap" style="gap:4px">'+Object.keys(re).map(function(e){return '<span class="chip c-no" style="padding:2px 8px" data-act="vre" data-id="'+m.id+'">'+e+' '+re[e].length+'</span>';}).join('')+'</span>':'')+'</div>'+
         (S.vre===m.id&&Object.keys(re).length?'<div class="note" style="display:flex;flex-direction:column;gap:4px;align-items:flex-start">'+Object.keys(re).map(function(e){return '<div>'+e+' '+esc(re[e].map(function(u){return u===S.user.id?'You':memberName(u);}).join(', '))+'</div>';}).join('')+'</div>':'')+
-        (sel?'<div class="wrap msgbar"><button class="btn" data-act="mreply" data-id="'+m.id+'">Reply</button>'+(Object.keys(re).length?'<button class="btn" data-act="vre" data-id="'+m.id+'">View reactions</button>':'')+''+REACT.map(function(e,i){return '<button class="btn" data-act="mre" data-id="'+m.id+'" data-k="'+i+'" aria-label="React '+e+'">'+e+'</button>';}).join('')+((me||staff())?'<button class="btn" style="color:var(--red-ink)" data-act="mdel" data-id="'+m.id+'">Remove</button>':'')+'</div>':'')+'</div>';
+        (sel?'<div class="wrap msgbar"><button class="btn" data-act="mreply" data-id="'+m.id+'">Reply</button>'+(Object.keys(re).length?'<button class="btn" data-act="vre" data-id="'+m.id+'">View reactions</button>':'')+''+REACT.map(function(e,i){return '<button class="btn" data-act="mre" data-id="'+m.id+'" data-k="'+i+'" aria-label="React '+e+'">'+e+'</button>';}).join('')+'</div>':'')+'</div>';
     }).join('');
     var repl=S.reply?'<div class="note" style="display:flex;justify-content:space-between;gap:8px"><span>Replying to '+esc(S.reply.w)+': '+esc(S.reply.t)+replyReacts()+'</span><button class="btn link" data-act="mrcancel">✕</button></div>':'';
-    return '<div class="row"><button class="btn link" data-act="chanback">‹ All chats</button>'+((c.created_by===S.user.id&&!c.is_default)?'<button class="btn link" style="color:var(--red-ink)" data-act="cdel">'+(S.chatDel?'Tap again to delete':(isDM(c)?'Delete chat':'Delete group'))+'</button>':'')+'</div><b style="font-size:18px">'+esc(cTitle(c))+'</b>'+
+    return '<div class="row"><button class="btn link" data-act="chanback">‹ All chats</button>'+'</div><b style="font-size:18px">'+esc(cTitle(c))+'</b>'+
       '<div class="msgs">'+(msgs||'<span class="muted small">No messages yet. Say hello!</span>')+'</div>'+note()+repl+
       '<div class="compose"><input type="file" id="file" hidden accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.txt"><button class="btn attach" data-act="file" aria-label="Attach a photo or file">↑</button>'+
       '<textarea id="draft" rows="1" placeholder="Message" aria-label="Message">'+esc(S.draft)+'</textarea><button class="btn primary" data-act="send"'+(S.busy?' disabled':'')+'>Send</button></div>';
@@ -1323,7 +1323,7 @@ window.APP_CONFIG={
         if(mine2){var rd=await sb.from('reactions').delete().eq('message_id',id).eq('user_id',S.user.id).eq('emoji',emj);if(rd.error)throw rd.error;}
         else{var ri=await sb.from('reactions').insert({message_id:id,user_id:S.user.id,emoji:emj});if(ri.error)throw ri.error;}
         await loadMsgs();
-      }else if(a==='mdel'){var md=await sb.from('messages').delete().eq('id',id);if(md.error)throw md.error;S.selMsg=null;await loadMsgs();
+      }else if(a==='mdel-disabled'){var md=await sb.from('messages').delete().eq('id',id);if(md.error)throw md.error;S.selMsg=null;await loadMsgs();
       }else if(a==='pphoto'){readForm();var pf=$('pfile');if(pf)pf.click();return;
       }else if(a==='pphotodel'){readForm();S.ed.photo='';S.ed.photoDirty=true;
       }else if(a==='file'){var fi=$('file');if(fi)fi.click();return;
