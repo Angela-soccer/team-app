@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Team App</title>
 <link rel="manifest" href="manifest.json?v=2">
-<meta name="app-version" content="35">
+<meta name="app-version" content="36">
 <meta name="theme-color" content="#FFFFFF">
 <link rel="preconnect" href="https://qebkzrsadltkavkvnalk.supabase.co" crossorigin><link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <script>try{var __t=localStorage.getItem("tf-theme");if(__t==="dark"||__t==="light")document.documentElement.setAttribute("data-theme",__t);}catch(e){}</script>
@@ -313,7 +313,7 @@ window.APP_CONFIG={
 };
 (function(){
   'use strict';
-  var APP_VER=35;
+  var APP_VER=36;
   var VAPID_PUB='BNzDYj-lglSqiv-0pAG-xDyFmouJnnWzG3LtJ3GDMgm1Q4sJtj1VOWOnlOZRPuqogPpdDoq0tb5N9d_IA0B4QpM';
   var sb=window.supabase.createClient(APP_CONFIG.url,APP_CONFIG.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   var S={user:null,member:null,team:null,players:[],guardians:[],events:[],rsvps:[],duties:[],dutyOpts:[],
@@ -342,7 +342,7 @@ window.APP_CONFIG={
   async function loadAll(){
     var m=await sb.from('team_members').select('team_id,role,display_name').eq('user_id',S.user.id).limit(1);
     if(m.error)throw m.error;
-    if(!m.data.length){S.member=null;S.view='create';return;}
+    if(!m.data.length){S.member=null;S.view='create';var te=await sb.rpc('team_exists');S.teamExists=!te.error&&te.data===true;return;}
     S.member=m.data[0];
     var tid=S.member.team_id;S.team={id:tid};
     S.chats=S.chats||[];S.cmem=S.cmem||[];S.last=S.last||{};S.recent=S.recent||{};S.saved=S.saved||[];S.customForms=S.customForms||{5:[],7:[],9:[],11:[]};S.pstats=S.pstats||[];S.staffInv=S.staffInv||[];
@@ -391,6 +391,7 @@ window.APP_CONFIG={
       '<button class="btn primary" data-act="login"'+(S.busy?' disabled':'')+'>Send me a code</button></div>'+note();
   }
   function createView(){
+    if(S.teamExists)return '<div class="card"><b>You are not on a team yet</b><span class="muted small">Signed in as '+esc(S.user.email||'')+'. Ask the team manager to add this email (to your child, or as staff). Then tap Check again.</span><button class="btn primary" data-act="recheck">Check again</button><button class="btn" data-act="switchacct">Use a different email</button></div>'+note();
     return '<div class="card"><b>Create your team</b><span class="muted small">You become the team manager. You can add players and invite their parents next.</span>'+
       fld('f-tname','Team name',S.team_name||'','text','e.g. Tigers U10')+fld('f-season','Season',S.season||'Spring 2027','text','Spring 2027')+fld('f-myname','Your name',S.my_name||'','text','Full name')+
       '<button class="btn primary" data-act="createteam"'+(S.busy?' disabled':'')+'>Create team</button></div>'+
@@ -430,6 +431,14 @@ window.APP_CONFIG={
   function savedOpps(){var o={};S.events.forEach(function(e){if(e.opponent)o[e.opponent]=1;});return Object.keys(o).sort();}
   function savedLocs(){var o={};S.events.forEach(function(e){var p=locParts(e.location);if(p.addr)o[p.addr]=p.q;});return Object.keys(o).sort().map(function(k){return {label:k,q:o[k]};});}
   function shortAddr(n){var p=String(n||'').split(', ');if(p.length>3&&/^(United States|USA|Mexico|Spain|Canada)$/.test(p[p.length-1]))p.pop();if(p.length>4&&/^\d{5}/.test(p[p.length-1]))p.pop();return p.slice(0,6).join(', ');}
+  function icsText(t){return String(t||'').replace(/\\/g,'\\\\').replace(/\n/g,'\\n').replace(/,/g,'\\,').replace(/;/g,'\\;');}
+  function icsDate(d){return new Date(d).toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');}
+  function addToCalendar(e){
+    var p=locParts(e.location),end=e.ends_at||new Date(new Date(e.starts_at).getTime()+3600000).toISOString();
+    var ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//My Soccer Team//EN','CALSCALE:GREGORIAN','BEGIN:VEVENT','UID:'+e.id+'@mysoccerteam','DTSTAMP:'+icsDate(new Date()),'DTSTART:'+icsDate(e.starts_at),'DTEND:'+icsDate(end),
+      'SUMMARY:'+icsText((S.team&&S.team.name?S.team.name+' · ':'')+title(e)),'LOCATION:'+icsText(p.q&&p.addr&&p.q!==p.addr?p.addr+', '+p.q:(p.addr||p.q||'')),'DESCRIPTION:'+icsText(e.notes||''),'END:VEVENT','END:VCALENDAR'].join('\r\n');
+    var a=document.createElement('a');a.href='data:text/calendar;charset=utf-8,'+encodeURIComponent(ics);a.target='_blank';a.rel='noopener';a.download='event.ics';document.body.appendChild(a);a.click();setTimeout(function(){a.remove();},2000);
+  }
   function title(e){return e.type==='Game'?('vs. '+(e.opponent||'TBD')):(e.title||e.type);}
   function card(e){
     var d=new Date(e.starts_at),past=isPast(e),k=kids();
@@ -466,6 +475,7 @@ window.APP_CONFIG={
       if(e.type==='Game')rows+=row('Opponent',esc(e.opponent||'TBD'))+(e.home_away?row('Home / away',e.home_away):'')+(e.uniform?row('Uniform',esc(e.uniform)):'')+((e.score_us!=null&&e.score_them!=null)?row('Final score',e.score_us+' – '+e.score_them):'');
       body='<div class="card">'+rows+(e.notes?'<div style="padding-top:8px"><span class="muted small">Notes</span><div>'+esc(e.notes)+'</div></div>':'')+'</div>'+
         (!past&&k.length?'<div class="card"><b>Your reply</b>'+k.map(function(p){return rsvpButtons(e,p,k.length>1?p.name:'');}).join('')+'</div>':'')+
+        (!past?'<button class="btn" data-act="addcal" data-id="'+e.id+'">📅 Add to my calendar</button>':'')+
         (staff()&&!past?'<button class="btn" data-act="evedit" data-id="'+e.id+'">Edit event</button>':'');
     }else if(S.evTab==='avail'){
       var L=past?{yes:'Attended',maybe:'Maybe',no:'Absent',pending:'No reply'}:{yes:'Going',maybe:'Maybe',no:"Can't make it",pending:'No reply yet'};
@@ -650,19 +660,22 @@ window.APP_CONFIG={
       S.members.filter(function(m){return m.user_id!==S.user.id;}).map(function(m){return '<label class="chk"><input type="checkbox" data-mem="'+m.user_id+'"><span>'+esc(m.display_name||'Member')+(m.role!=='parent'?' <span class="muted small">('+m.role+')</span>':'')+'</span></label>';}).join('')+
       '</div>'+note()+'<button class="btn primary" data-act="gcreate">Create group</button>';
   }
+  function replyReacts(){var c={};S.reacts.filter(function(r){return r.message_id===S.reply.id;}).forEach(function(r){c[r.emoji]=(c[r.emoji]||0)+1;});var k=Object.keys(c);return k.length?' '+k.map(function(e){return e+(c[e]>1?' '+c[e]:'');}).join(' '):'';}
   function chatOpen(){
     var c=curChat();if(!c){S.chan=null;return chatList();}
     var msgs=S.msgs.map(function(m){
       var me=m.user_id===S.user.id,sel=S.selMsg===m.id;
       var rep=m.reply_to?S.msgs.filter(function(x){return x.id===m.reply_to;})[0]:null;
+      var rre={};if(rep)S.reacts.filter(function(r){return r.message_id===rep.id;}).forEach(function(r){rre[r.emoji]=(rre[r.emoji]||0)+1;});
+      var rchips=Object.keys(rre).length?' <b style="font-weight:400;font-style:normal;white-space:nowrap">'+Object.keys(rre).map(function(e){return e+(rre[e]>1?' '+rre[e]:'');}).join(' ')+'</b>':'';
       var re={};S.reacts.filter(function(r){return r.message_id===m.id;}).forEach(function(r){(re[r.emoji]=re[r.emoji]||[]).push(r.user_id);});
       var att='';
       if(m.attachment_path){var u=S.urls[m.attachment_path];att=/\.(jpe?g|png|gif|webp)$/i.test(m.attachment_path)&&u?'<img src="'+esc(u)+'" alt="Photo" style="max-width:220px;border-radius:10px;display:block">':'<button class="btn" data-act="open" data-id="'+esc(m.attachment_path)+'">📎 '+esc(m.attachment_name||'File')+'</button>';}
-      return '<div class="msg'+(me?' me':'')+(sel?' sel':'')+'"><small>'+esc(me?'You':memberName(m.user_id))+' · '+hm(m.created_at)+'</small><div class="bub" data-act="msel" data-id="'+m.id+'"><span>'+(rep?'<em class="muted small" style="display:block;border-left:3px solid var(--line);padding-left:6px;margin-bottom:4px">'+esc(memberName(rep.user_id))+': '+esc((rep.body||rep.attachment_name||'').slice(0,80))+'</em>':'')+(m.body?linkify(m.body):'')+att+'</span>'+
+      return '<div class="msg'+(me?' me':'')+(sel?' sel':'')+'"><small>'+esc(me?'You':memberName(m.user_id))+' · '+hm(m.created_at)+'</small><div class="bub" data-act="msel" data-id="'+m.id+'"><span>'+(rep?'<em class="muted small" style="display:block;border-left:3px solid var(--line);padding-left:6px;margin-bottom:4px">'+esc(memberName(rep.user_id))+': '+esc((rep.body||rep.attachment_name||'').slice(0,80))+rchips+'</em>':'')+(m.body?linkify(m.body):'')+att+'</span>'+
         (Object.keys(re).length?'<span class="wrap" style="gap:4px">'+Object.keys(re).map(function(e){return '<span class="chip c-no" style="padding:2px 8px">'+e+' '+re[e].length+'</span>';}).join('')+'</span>':'')+'</div>'+
         (sel?'<div class="wrap msgbar"><button class="btn" data-act="mreply" data-id="'+m.id+'">Reply</button>'+REACT.map(function(e,i){return '<button class="btn" data-act="mre" data-id="'+m.id+'" data-k="'+i+'" aria-label="React '+e+'">'+e+'</button>';}).join('')+((me||staff())?'<button class="btn" style="color:var(--red-ink)" data-act="mdel" data-id="'+m.id+'">Remove</button>':'')+'</div>':'')+'</div>';
     }).join('');
-    var repl=S.reply?'<div class="note" style="display:flex;justify-content:space-between;gap:8px"><span>Replying to '+esc(S.reply.w)+': '+esc(S.reply.t)+'</span><button class="btn link" data-act="mrcancel">✕</button></div>':'';
+    var repl=S.reply?'<div class="note" style="display:flex;justify-content:space-between;gap:8px"><span>Replying to '+esc(S.reply.w)+': '+esc(S.reply.t)+replyReacts()+'</span><button class="btn link" data-act="mrcancel">✕</button></div>':'';
     return '<div class="row"><button class="btn link" data-act="chanback">‹ All chats</button>'+((c.created_by===S.user.id&&!c.is_default)?'<button class="btn link" style="color:var(--red-ink)" data-act="cdel">'+(S.chatDel?'Tap again to delete':(isDM(c)?'Delete chat':'Delete group'))+'</button>':'')+'</div><b style="font-size:18px">'+esc(cTitle(c))+'</b>'+
       '<div class="msgs">'+(msgs||'<span class="muted small">No messages yet. Say hello!</span>')+'</div>'+note()+repl+
       '<div class="compose"><input type="file" id="file" hidden accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.txt"><button class="btn attach" data-act="file" aria-label="Attach a photo or file">↑</button>'+
@@ -1255,6 +1268,9 @@ window.APP_CONFIG={
   async function act(a,id,k){
     if(a!=='pick'&&a!=='rsvp'){S.err='';S.msg='';}
     if(a==='reloadapp'){location.reload();return;}
+    if(a==='addcal'){var ce=evById(id);if(ce)addToCalendar(ce);return;}
+    if(a==='recheck'){S.err='';await start();return;}
+    if(a==='switchacct'){try{await sb.auth.signOut();}catch(e){}return;}
     if(a==='menu'){S.menu=!S.menu;return render();}
     if(a==='themecycle'){$('theme').click();return;}
     if(a==='pushtoggle'){try{if(S.pushOn)await pushDisable();else await pushEnable();S.err='';}catch(e){fail(e);}render();return;}
