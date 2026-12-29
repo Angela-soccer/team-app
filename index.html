@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Team App</title>
 <link rel="manifest" href="manifest.json?v=2">
-<meta name="app-version" content="41">
+<meta name="app-version" content="42">
 <meta name="theme-color" content="#FFFFFF">
 <link rel="preconnect" href="https://qebkzrsadltkavkvnalk.supabase.co" crossorigin><link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <script>try{var __t=localStorage.getItem("tf-theme");if(__t==="dark"||__t==="light")document.documentElement.setAttribute("data-theme",__t);}catch(e){}</script>
@@ -336,7 +336,7 @@ window.APP_CONFIG={
 };
 (function(){
   'use strict';
-  var APP_VER=41;
+  var APP_VER=42;
   var VAPID_PUB='BNzDYj-lglSqiv-0pAG-xDyFmouJnnWzG3LtJ3GDMgm1Q4sJtj1VOWOnlOZRPuqogPpdDoq0tb5N9d_IA0B4QpM';
   var sb=window.supabase.createClient(APP_CONFIG.url,APP_CONFIG.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   var S={user:null,member:null,team:null,players:[],guardians:[],events:[],rsvps:[],duties:[],dutyOpts:[],
@@ -457,11 +457,29 @@ window.APP_CONFIG={
   function shortAddr(n){var p=String(n||'').split(', ');if(p.length>3&&/^(United States|USA|Mexico|Spain|Canada)$/.test(p[p.length-1]))p.pop();if(p.length>4&&/^\d{5}/.test(p[p.length-1]))p.pop();return p.slice(0,6).join(', ');}
   function icsText(t){return String(t||'').replace(/\\/g,'\\\\').replace(/\n/g,'\\n').replace(/,/g,'\\,').replace(/;/g,'\\;');}
   function icsDate(d){return new Date(d).toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');}
-  function addToCalendar(e){
+  function icsEvent(e){
     var p=locParts(e.location),end=e.ends_at||new Date(new Date(e.starts_at).getTime()+3600000).toISOString();
-    var ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//My Soccer Team//EN','CALSCALE:GREGORIAN','BEGIN:VEVENT','UID:'+e.id+'@mysoccerteam','DTSTAMP:'+icsDate(new Date()),'DTSTART:'+icsDate(e.starts_at),'DTEND:'+icsDate(end),
-      'SUMMARY:'+icsText((S.team&&S.team.name?S.team.name+' · ':'')+title(e)),'LOCATION:'+icsText(p.q&&p.addr&&p.q!==p.addr?p.addr+', '+p.q:(p.addr||p.q||'')),'DESCRIPTION:'+icsText(e.notes||''),'END:VEVENT','END:VCALENDAR'].join('\r\n');
-    var a=document.createElement('a');a.href='data:text/calendar;charset=utf-8,'+encodeURIComponent(ics);a.target='_blank';a.rel='noopener';a.download='event.ics';document.body.appendChild(a);a.click();setTimeout(function(){a.remove();},2000);
+    return ['BEGIN:VEVENT','UID:'+e.id+'@mysoccerteam','DTSTAMP:'+icsDate(new Date()),'DTSTART:'+icsDate(e.starts_at),'DTEND:'+icsDate(end),
+      'SUMMARY:'+icsText((S.team&&S.team.name?S.team.name+' · ':'')+title(e)),'LOCATION:'+icsText(p.q&&p.addr&&p.q!==p.addr?p.addr+', '+p.q:(p.addr||p.q||'')),'DESCRIPTION:'+icsText(e.notes||''),'END:VEVENT'].join('\r\n');
+  }
+  function icsFile(list){return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//My Soccer Team//EN','CALSCALE:GREGORIAN'].concat(list.map(icsEvent),['END:VCALENDAR']).join('\r\n');}
+  async function deliverIcs(text,name){
+    var file=null;try{file=new File([text],name,{type:'text/calendar'});}catch(x){}
+    try{if(file&&navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return;}}catch(x){if(x&&x.name==='AbortError')return;}
+    var url=URL.createObjectURL(new Blob([text],{type:'text/calendar'})),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();
+    setTimeout(function(){a.remove();URL.revokeObjectURL(url);},4000);
+  }
+  function googleCalUrl(e){
+    var p=locParts(e.location),end=e.ends_at||new Date(new Date(e.starts_at).getTime()+3600000).toISOString();
+    return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent((S.team&&S.team.name?S.team.name+' · ':'')+title(e))+'&dates='+icsDate(e.starts_at)+'/'+icsDate(end)+'&location='+encodeURIComponent(p.q&&p.addr&&p.q!==p.addr?p.addr+', '+p.q:(p.addr||p.q||''))+'&details='+encodeURIComponent(e.notes||'');
+  }
+  function addCalPanel(e){
+    if(S.calOpen!==e.id)return '<button class="btn" data-act="addcal" data-id="'+e.id+'">'+ic('cal')+' Add to my calendar</button>';
+    return '<div class="card"><b>Add to my calendar</b><span class="muted small">Pick the calendar app you use. On iPhone, choose Apple Calendar, then tap Calendar in the list that opens and Add.</span>'+
+      '<button class="btn" data-act="cal-apple" data-id="'+e.id+'">Apple Calendar or other app</button>'+
+      '<a class="btn" style="text-align:center;text-decoration:none;display:block" href="'+esc(googleCalUrl(e))+'" target="_blank" rel="noopener">Google Calendar</a>'+
+      '<button class="btn" data-act="cal-all">Add all upcoming events (Apple Calendar)</button>'+
+      '<button class="btn link" data-act="cal-close">Close</button></div>';
   }
   function title(e){return e.type==='Game'?('vs. '+(e.opponent||'TBD')):(e.title||e.type);}
   function card(e){
@@ -499,7 +517,7 @@ window.APP_CONFIG={
       if(e.type==='Game')rows+=row('Opponent',esc(e.opponent||'TBD'))+(e.home_away?row('Home / away',e.home_away):'')+(e.uniform?row('Uniform',esc(e.uniform)):'')+((e.score_us!=null&&e.score_them!=null)?row('Final score',e.score_us+' – '+e.score_them):'');
       body='<div class="card">'+rows+(e.notes?'<div style="padding-top:8px"><span class="muted small">Notes</span><div>'+esc(e.notes)+'</div></div>':'')+'</div>'+
         (!past&&k.length?'<div class="card"><b>Your reply</b>'+k.map(function(p){return rsvpButtons(e,p,k.length>1?p.name:'');}).join('')+'</div>':'')+
-        (!past?'<button class="btn" data-act="addcal" data-id="'+e.id+'">📅 Add to my calendar</button>':'')+
+        (!past?addCalPanel(e):'')+
         (staff()&&!past?'<button class="btn" data-act="evedit" data-id="'+e.id+'">Edit event</button>':'');
     }else if(S.evTab==='avail'){
       var L=past?{yes:'Attended',maybe:'Maybe',no:'Absent',pending:'No reply'}:{yes:'Going',maybe:'Maybe',no:"Can't make it",pending:'No reply yet'};
@@ -1318,7 +1336,10 @@ window.APP_CONFIG={
   async function act(a,id,k){
     if(a!=='pick'&&a!=='rsvp'){S.err='';S.msg='';}
     if(a==='reloadapp'){location.reload();return;}
-    if(a==='addcal'){var ce=evById(id);if(ce)addToCalendar(ce);return;}
+    if(a==='addcal'){S.calOpen=id;render();return;}
+    if(a==='cal-close'){S.calOpen=null;render();return;}
+    if(a==='cal-apple'){var ce=evById(id);if(ce)await deliverIcs(icsFile([ce]),'event.ics');return;}
+    if(a==='cal-all'){var upl=S.events.filter(function(x){return !isPast(x);});if(upl.length)await deliverIcs(icsFile(upl),'team-calendar.ics');return;}
     if(a==='recheck'){S.err='';await start();return;}
     if(a==='switchacct'){try{await sb.auth.signOut();}catch(e){}return;}
     if(a==='menu'){S.menu=!S.menu;return render();}
