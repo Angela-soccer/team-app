@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Team App</title>
 <link rel="manifest" href="manifest.json?v=2">
-<meta name="app-version" content="46">
+<meta name="app-version" content="47">
 <meta name="theme-color" content="#FFFFFF">
 <link rel="preconnect" href="https://qebkzrsadltkavkvnalk.supabase.co" crossorigin><link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <script>try{var __t=localStorage.getItem("tf-theme");if(__t==="dark"||__t==="light")document.documentElement.setAttribute("data-theme",__t);}catch(e){}</script>
@@ -299,6 +299,10 @@ nav{border-top:1px solid var(--hair)}
 .msgbar .btn .ico{width:18px;height:18px;vertical-align:middle}
 .chip.c-guest{background:color-mix(in srgb,var(--accent) 14%,var(--surface));color:var(--accent-fg)}
 .num.guest{box-shadow:inset 0 0 0 2px var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--surface))}
+.avl{display:flex;flex-direction:column;gap:0}
+.avl .nchip{display:flex;align-items:center;width:100%;text-align:left;border-radius:0;background:none;box-shadow:none;padding:9px 2px;border-top:1px solid var(--hair);min-height:0}
+.avl .nchip:first-child{border-top:0}
+.avl .nchip b{min-width:34px;margin-right:6px}
 /* chat bubbles */
 .msg span,.msg.me span{border:0}
 .msg span.wrap{background:none;padding:0}
@@ -338,7 +342,7 @@ window.APP_CONFIG={
 };
 (function(){
   'use strict';
-  var APP_VER=46;
+  var APP_VER=47;
   var VAPID_PUB='BNzDYj-lglSqiv-0pAG-xDyFmouJnnWzG3LtJ3GDMgm1Q4sJtj1VOWOnlOZRPuqogPpdDoq0tb5N9d_IA0B4QpM';
   var sb=window.supabase.createClient(APP_CONFIG.url,APP_CONFIG.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   var S={user:null,member:null,team:null,players:[],guardians:[],events:[],rsvps:[],duties:[],dutyOpts:[],
@@ -541,7 +545,7 @@ window.APP_CONFIG={
       var L=past?{yes:'Attended',maybe:'Maybe',no:'Absent',pending:'No reply'}:{yes:'Going',maybe:'Maybe',no:"Can't make it",pending:'No reply yet'};
       body=['yes','maybe','no','pending'].map(function(s){
         var ps=S.players.filter(function(p){return rs(e.id,p.id)===s;});
-        return '<div class="card"><div class="row"><b>'+L[s]+'</b><span class="chip '+chipFor(s)[1]+'">'+ps.length+'</span></div><div class="wrap">'+
+        return '<div class="card"><div class="row"><b>'+L[s]+'</b><span class="chip '+chipFor(s)[1]+'">'+ps.length+'</span></div><div class="avl">'+
           (ps.map(function(p){
             var can=staff();return '<'+(can?'button':'span')+' class="nchip"'+(can?' data-act="pick" data-id="'+p.id+'"':'')+'><b style="margin-right:4px">#'+esc(p.number==null?'':p.number)+'</b>'+esc(p.name)+'</'+(can?'button':'span')+'>';
           }).join('')||'<span class="muted small">Nobody</span>')+'</div></div>';
