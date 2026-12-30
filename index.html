@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Team App</title>
 <link rel="manifest" href="manifest.json?v=2">
-<meta name="app-version" content="44">
+<meta name="app-version" content="45">
 <meta name="theme-color" content="#FFFFFF">
 <link rel="preconnect" href="https://qebkzrsadltkavkvnalk.supabase.co" crossorigin><link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <script>try{var __t=localStorage.getItem("tf-theme");if(__t==="dark"||__t==="light")document.documentElement.setAttribute("data-theme",__t);}catch(e){}</script>
@@ -336,7 +336,7 @@ window.APP_CONFIG={
 };
 (function(){
   'use strict';
-  var APP_VER=44;
+  var APP_VER=45;
   var VAPID_PUB='BNzDYj-lglSqiv-0pAG-xDyFmouJnnWzG3LtJ3GDMgm1Q4sJtj1VOWOnlOZRPuqogPpdDoq0tb5N9d_IA0B4QpM';
   var sb=window.supabase.createClient(APP_CONFIG.url,APP_CONFIG.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   var S={user:null,member:null,team:null,players:[],guardians:[],events:[],rsvps:[],duties:[],dutyOpts:[],
@@ -1155,10 +1155,11 @@ window.APP_CONFIG={
   function inPool(uid){var m=S.members.filter(function(x){return x.user_id===uid;})[0];return !!m&&m.ref_willing===true;}
   function refChips(m){return (m.ref_certified===true?'<span class="chip c-ok">Certified</span>':m.ref_certified===false?'<span class="chip c-no">Not certified</span>':'')+' '+(m.ref_willing===true?'<span class="chip c-ok">Willing</span>':m.ref_willing===false?'<span class="chip c-no">Not willing</span>':'<span class="chip c-warn">No answer</span>');}
   function yn(id,label,v){return '<label class="fld"><span>'+label+'</span><select id="'+id+'"><option value="">Choose…</option><option value="yes"'+(v===true?' selected':'')+'>Yes</option><option value="no"'+(v===false?' selected':'')+'>No</option></select></label>';}
+  document.addEventListener('change',function(ev){var t=ev.target;if(t&&t.id==='rf-cert'){var w=document.getElementById('rf-will-wrap');if(w)w.hidden=t.value==='no';}});
   function refAskCard(uid,isSelf){
     var m=S.members.filter(function(x){return x.user_id===uid;})[0]||{};
     return '<div class="card"><b>'+(isSelf?'Referee information':esc(m.display_name||'Member'))+'</b>'+(isSelf?'<span class="muted small">Not every parent referees, so please tell us once. You will not be able to change this later: if it changes, ask the manager or coach.</span>':'')+
-      yn('rf-cert',isSelf?'Are you a certified referee?':'Certified referee?',m.ref_certified)+yn('rf-will',isSelf?'Are you willing to referee games?':'Willing to referee games?',m.ref_willing)+
+      yn('rf-cert',isSelf?'Are you a certified referee?':'Certified referee?',m.ref_certified)+'<div id="rf-will-wrap"'+(m.ref_certified===false?' hidden':'')+'>'+yn('rf-will',isSelf?'Are you willing to referee games?':'Willing to referee games?',m.ref_willing)+'</div>'+
       '<div class="two"><button class="btn primary" data-act="rfsave" data-id="'+uid+'"'+(S.busy?' disabled':'')+'>Save</button>'+(isSelf?'':'<button class="btn" data-act="rfcancel">Cancel</button>')+'</div></div>';
   }
   function rgById(id){return (S.rgames||[]).filter(function(g){return g.id===id;})[0];}
@@ -1235,7 +1236,7 @@ window.APP_CONFIG={
       }else if(a==='rfedit'){S.rpe=id;
       }else if(a==='rfcancel'){S.rpe=null;
       }else if(a==='rfsave'){
-        var c=val('rf-cert'),w=val('rf-will');if(!c||!w){S.err='Please answer both questions.';return;}
+        var c=val('rf-cert'),w=c==='no'?'no':val('rf-will');if(!c||!w){S.err=c?'Please answer both questions.':'Please choose Yes or No.';return;}
         var ru=await sb.from('team_members').update({ref_certified:c==='yes',ref_willing:w==='yes'}).eq('team_id',S.team.id).eq('user_id',id).select();
         if(ru.error)throw ru.error;if(!ru.data||!ru.data.length)throw new Error('Not allowed. Ask the manager or coach to change it.');
         S.rpe=null;await loadMembers();S.msg='Saved.';
