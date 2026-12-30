@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Team App</title>
 <link rel="manifest" href="manifest.json?v=2">
-<meta name="app-version" content="43">
+<meta name="app-version" content="44">
 <meta name="theme-color" content="#FFFFFF">
 <link rel="preconnect" href="https://qebkzrsadltkavkvnalk.supabase.co" crossorigin><link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <script>try{var __t=localStorage.getItem("tf-theme");if(__t==="dark"||__t==="light")document.documentElement.setAttribute("data-theme",__t);}catch(e){}</script>
@@ -336,7 +336,7 @@ window.APP_CONFIG={
 };
 (function(){
   'use strict';
-  var APP_VER=43;
+  var APP_VER=44;
   var VAPID_PUB='BNzDYj-lglSqiv-0pAG-xDyFmouJnnWzG3LtJ3GDMgm1Q4sJtj1VOWOnlOZRPuqogPpdDoq0tb5N9d_IA0B4QpM';
   var sb=window.supabase.createClient(APP_CONFIG.url,APP_CONFIG.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   var S={user:null,member:null,team:null,players:[],guardians:[],events:[],rsvps:[],duties:[],dutyOpts:[],
@@ -1516,7 +1516,7 @@ window.APP_CONFIG={
         }finally{S.busy=false;}
         await refreshGuardians();
       }else if(a==='invall'){
-        var pend=S.guardians.filter(function(x){return x.email&&x.invite_status==='none';}),n=0;
+        var seenE={},pend=S.guardians.filter(function(x){var k=(x.email||'').toLowerCase();if(!k||x.invite_status!=='none'||seenE[k])return false;seenE[k]=1;return true;}),n=0;
         S.busy=true;render();
         try{for(var k=0;k<pend.length;k++){await sendInvite(pend[k].email);var m2=await sb.rpc('mark_invited',{g:pend[k].id});if(m2.error)throw m2.error;n++;}}
         finally{S.busy=false;}
