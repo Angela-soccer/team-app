@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Team App</title>
 <link rel="manifest" href="manifest.json?v=2">
-<meta name="app-version" content="49">
+<meta name="app-version" content="50">
 <meta name="theme-color" content="#FFFFFF">
 <link rel="preconnect" href="https://qebkzrsadltkavkvnalk.supabase.co" crossorigin><link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <script>try{var __t=localStorage.getItem("tf-theme");if(__t==="dark"||__t==="light")document.documentElement.setAttribute("data-theme",__t);}catch(e){}</script>
@@ -342,7 +342,7 @@ window.APP_CONFIG={
 };
 (function(){
   'use strict';
-  var APP_VER=49;
+  var APP_VER=50;
   var VAPID_PUB='BNzDYj-lglSqiv-0pAG-xDyFmouJnnWzG3LtJ3GDMgm1Q4sJtj1VOWOnlOZRPuqogPpdDoq0tb5N9d_IA0B4QpM';
   var sb=window.supabase.createClient(APP_CONFIG.url,APP_CONFIG.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   var S={user:null,member:null,team:null,players:[],guardians:[],events:[],rsvps:[],duties:[],dutyOpts:[],
@@ -432,6 +432,9 @@ window.APP_CONFIG={
     return '<div class="card"><b>Sign in</b><span class="muted small">Enter your email. We send you a sign-in code, so there is no password to remember. Parents: use the email address the team manager has for you.</span>'+
       fld('f-login','Email',S.sentTo||(function(){try{return localStorage.getItem('tf-email')||'';}catch(e){return '';}})(),'email','name@example.com')+
       '<button class="btn primary" data-act="login"'+(S.busy?' disabled':'')+'>Send me a code</button></div>'+note();
+  }
+  function loadFailView(){
+    return logoImg()+'<div class="card"><b>Signed in, but the team could not load</b><span class="muted small">Signed in as '+esc((S.user&&S.user.email)||'')+'. Tap Try again. If it keeps failing, send the message below to the team manager.</span>'+note()+'<button class="btn primary" data-act="recheck">Try again</button><button class="btn" data-act="switchacct">Use a different email</button></div>';
   }
   function createView(){
     if(S.teamExists)return '<div class="card"><b>You are not on a team yet</b><span class="muted small">Signed in as '+esc(S.user.email||'')+'. Ask the team manager to add this email (to your child, or as staff). Then tap Check again.</span><button class="btn primary" data-act="recheck">Check again</button><button class="btn" data-act="switchacct">Use a different email</button></div>'+note();
@@ -1303,6 +1306,7 @@ window.APP_CONFIG={
     var fm=$('fam');if(fm){fm.style.display='none';fm.innerHTML=kd.length?(ic('users')+esc(kd.length===1?kd[0].name.split(' ')[0]+"'s family":kd.map(function(p){return p.name.split(' ')[0];}).join(' & '))):'';}
     if(v==='loading')html='<p class="muted">Loading…</p>';
     else if(v==='login'){html=loginView();ttl='Welcome';}
+    else if(v==='loadfail'){html=loadFailView();ttl='Welcome';}
     else if(v==='create'){html=createView();ttl='New team';}
     else if(S.edit!==null&&S.tab==='team'){html=editView();ttl='Player';}
     else if(S.rg&&S.tab==='refs'){html=refForm();ttl=S.rg.id?'Edit game':'New game to referee';}
@@ -1487,7 +1491,7 @@ window.APP_CONFIG={
         var vr=await sb.auth.verifyOtp({email:S.sentTo,token:S.code,type:'email'});
         S.busy=false;if(vr.error)throw vr.error;
         S.codeStep=false;S.code='';
-        if(vr.data&&vr.data.session&&(!S.user||S.user.id!==vr.data.session.user.id)){S.user=vr.data.session.user;await start();return;}
+        if(vr.data&&vr.data.session){await start(vr.data.session.user);return;}
       }else if(a==='signout'){if(!window.confirm('Sign out?\n\nYou will need a new email code to sign in again. You normally stay signed in, so you do not need to do this.'))return;try{localStorage.setItem('tf-email',S.user.email||'');}catch(e){}await sb.auth.signOut();S.user=null;S.team=null;S.member=null;S.view='login';S.codeStep=false;
       }else if(a==='createteam'){
         S.team_name=val('f-tname');S.season=val('f-season');S.my_name=val('f-myname');
@@ -1670,18 +1674,26 @@ window.APP_CONFIG={
     S.pushOn=false;
   }
   /* ---------- start ---------- */
-  async function start(){
-    var s=await sb.auth.getSession();
-    S.user=s.data.session?s.data.session.user:null;
-    if(!S.user){S.view='login';return render();}
-    try{
-      var c=await sb.rpc('claim_invites');if(c.error)throw c.error;
-      await loadAll();
-    }catch(e){fail(e,'Could not load');if(S.view==='loading')S.view='main';}
-    render();
+  var startP=null;
+  function start(u){
+    if(startP)return startP;
+    startP=(async function(){
+      try{
+        if(u)S.user=u;
+        else{var s=await sb.auth.getSession();S.user=s.data.session?s.data.session.user:null;}
+        if(!S.user){S.view='login';return render();}
+        S.err='';S.view='loading';render();
+        try{
+          var c=await sb.rpc('claim_invites');if(c.error)throw c.error;
+          await loadAll();
+        }catch(e){fail(e,'Could not load');S.view='loadfail';}
+        render();
+      }finally{startP=null;}
+    })();
+    return startP;
   }
   sb.auth.onAuthStateChange(function(ev,session){
-    if(ev==='SIGNED_IN'&&session&&(!S.user||S.user.id!==session.user.id)){S.user=session.user;start();}
+    if(ev==='SIGNED_IN'&&session&&(!S.user||S.user.id!==session.user.id||S.view==='login')){var su=session.user;setTimeout(function(){start(su);},0);}
     if(ev==='SIGNED_OUT'){S.user=null;S.view='login';render();}
   });
   var tickN=0,pollN=0;
